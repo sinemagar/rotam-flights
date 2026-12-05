@@ -289,9 +289,9 @@ imzalama ve kök/jailbreak tespiti case kapsamında değil.
 
 ## 9. Harcanan süre
 
-Okuma, planlama, kurulum, geliştirme, test ve README dahil toplam: **yaklaşık 1 saat 20 dakika**
-(6 saatlik sınırın altında). Süre, çalışma boyunca açık tutulan bir sayaçla takip edildi.
-Yapay zekâ desteği kodun yazım süresini belirgin biçimde kısalttı.
+Okuma, planlama, kurulum, geliştirme, test ve README dahil toplam: **2 saat 15 dakika**
+(6 saatlik sınırın altında). Süre, çalışma boyunca açık tutulan bir geri sayım sayacıyla
+ölçüldü. Yapay zekâ desteği kodun yazım süresini belirgin biçimde kısalttı.
 
 ## 10. Yapay zekâ kullanımı
 
