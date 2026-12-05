@@ -31,13 +31,22 @@ function jsonResponse(status: number, body: unknown): Response {
  */
 export function installFakeFlightsServer() {
   const listRequests: RecordedListRequest[] = [];
+  const detailRequests: string[] = [];
   let failuresLeft = 0;
+  let detailFailuresLeft = 0;
   let forceEmpty = false;
   let held: (() => void)[] | null = null;
 
   function handle(url: URL): Response {
     if (url.pathname !== '/flights') {
       const id = decodeURIComponent(url.pathname.replace('/flights/', ''));
+      detailRequests.push(id);
+      if (detailFailuresLeft > 0) {
+        detailFailuresLeft -= 1;
+        return jsonResponse(500, {
+          error: { code: 'FLIGHTS_UNAVAILABLE', message: 'Uçuşlar yüklenemedi.' },
+        });
+      }
       const item = ALL_FLIGHTS.find((flight) => flight.id === id);
       return item
         ? jsonResponse(200, { item })
@@ -87,6 +96,11 @@ export function installFakeFlightsServer() {
   return {
     /** Every `GET /flights` request received so far, in order. */
     listRequests,
+    /** Ids requested through `GET /flights/:id`, in order. */
+    detailRequests,
+    failNextDetailRequests(count = 1) {
+      detailFailuresLeft = count;
+    },
     /** Like `/debug/fail-once`, for the next `count` list requests. */
     failNextListRequests(count = 1) {
       failuresLeft = count;

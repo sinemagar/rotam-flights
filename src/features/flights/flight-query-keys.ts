@@ -10,11 +10,9 @@ import type { FlightListFilters } from './flight-list-filters';
  */
 export const flightQueryKeys = {
   all: ['flights'] as const,
+  /** Prefix shared by every list entry, whatever its filters. */
+  lists: ['flights', 'list'] as const,
   list: (filters: FlightListFilters) =>
-    [
-      ...flightQueryKeys.all,
-      'list',
-      { sort: filters.sort, onlyDirect: filters.onlyDirect },
-    ] as const,
+    [...flightQueryKeys.lists, { sort: filters.sort, onlyDirect: filters.onlyDirect }] as const,
   detail: (id: string) => [...flightQueryKeys.all, 'detail', id] as const,
 };
