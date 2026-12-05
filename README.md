@@ -17,8 +17,9 @@ uygulaması.
 5. [Kabul kriterleri nerede karşılanıyor](#5-kabul-kriterleri-nerede-karşılanıyor)
 6. [P1 — yapılanlar ve doğrulama](#6-p1--yapılanlar-ve-doğrulama)
 7. [Bilinen eksikler](#7-bilinen-eksikler)
-8. [Harcanan süre](#8-harcanan-süre)
-9. [Yapay zekâ kullanımı](#9-yapay-zekâ-kullanımı)
+8. [Güvenlik](#8-güvenlik)
+9. [Harcanan süre](#9-harcanan-süre)
+10. [Yapay zekâ kullanımı](#10-yapay-zekâ-kullanımı)
 
 ## 1. Kurulum ve çalıştırma
 
@@ -77,22 +78,23 @@ curl localhost:4000/debug/reset
 ## 3. Testler
 
 ```bash
-npm test             # 77 test, 12 dosya
+npm test             # 83 test, 13 dosya
 npm run check        # lint + typecheck + test
 ```
 
-| Katman     | Dosya                                                     | Ne doğrular                                                                                         |
-| ---------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Birim      | `src/api/flights-api.test.ts`                             | Filtre/sıralama parametrelerinin üretimi, hata gövdesinin `ApiError`'a çevrilmesi, iptal            |
-| Birim      | `src/features/flights/flight-list-filters.test.ts`        | Varsayılan filtre ve istek parametreleri                                                            |
-| Birim      | `src/features/flights/flight.test.ts`                     | Bagaj `0` / `null` ayrımı, direkt/aktarmalı, ertesi gün varış                                       |
-| Birim      | `src/features/flights/flight-list-state.test.ts`          | Yükleniyor / hata / boş / içerik durumlarının türetilmesi                                           |
-| Birim      | `src/utils/*.test.ts`                                     | Fiyat, süre, saat ve tarih biçimlendirme; cihaz saat diliminden bağımsızlık                         |
-| Birim      | `src/features/favorites/favorites-store.test.ts`          | Ekle/çıkar, yeniden açılışta geri yükleme, açılışta kayıtların silinmemesi                          |
-| Ekran      | `src/screens/flight-list/flight-list-screen.test.tsx`     | Sayfalama, tek istek garantisi, filtre değişiminde sıfırlama, tekrar dene, boş durum, sırasız yanıt |
-| Ekran      | `src/screens/flight-detail/flight-detail-screen.test.tsx` | Tarihler, bagaj metinleri, favori, hata ve bulunamadı durumları                                     |
-| Ekran      | `src/screens/favorites/favorites-screen.test.tsx`         | Boş durum, çıkarma, liste ile anında tutarlılık                                                     |
-| Navigasyon | `src/app-navigation.test.tsx`                             | Gerçek rota ağacıyla: detaydan dönünce filtre, sıralama ve sayfalar korunuyor                       |
+| Katman     | Dosya                                                     | Ne doğrular                                                                                                                             |
+| ---------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Birim      | `src/api/flights-api.test.ts`                             | Filtre/sıralama parametrelerinin üretimi, hata gövdesinin `ApiError`'a çevrilmesi, iptal, zaman aşımı, sözleşmeye uymayan yanıtın reddi |
+| Birim      | `src/features/flights/flight-list-filters.test.ts`        | Varsayılan filtre ve istek parametreleri                                                                                                |
+| Birim      | `src/features/flights/flight.test.ts`                     | Bagaj `0` / `null` ayrımı, direkt/aktarmalı, ertesi gün varış                                                                           |
+| Birim      | `src/features/flights/flight-list-state.test.ts`          | Yükleniyor / hata / boş / içerik durumlarının türetilmesi                                                                               |
+| Birim      | `src/utils/*.test.ts`                                     | Fiyat, süre, saat ve tarih biçimlendirme; cihaz saat diliminden bağımsızlık                                                             |
+| Birim      | `src/features/favorites/favorites-store.test.ts`          | Ekle/çıkar, yeniden açılışta geri yükleme, açılışta kayıtların silinmemesi                                                              |
+| Ekran      | `src/screens/flight-list/flight-list-screen.test.tsx`     | Sayfalama, tek istek garantisi, filtre değişiminde sıfırlama, tekrar dene, boş durum, sırasız yanıt                                     |
+| Ekran      | `src/screens/flight-detail/flight-detail-screen.test.tsx` | Tarihler, bagaj metinleri, favori, hata ve bulunamadı durumları                                                                         |
+| Ekran      | `src/screens/favorites/favorites-screen.test.tsx`         | Boş durum, çıkarma, liste ile anında tutarlılık                                                                                         |
+| Bileşen    | `src/components/app-error-boundary.test.tsx`              | Hata sınırı hata metnini göstermiyor, tekrar dene sunuyor                                                                               |
+| Navigasyon | `src/app-navigation.test.tsx`                             | Gerçek rota ağacıyla: detaydan dönünce filtre, sıralama ve sayfalar korunuyor                                                           |
 
 Ekran testleri `fetch`'i, `case-kit` sözleşmesini aynı `flights.json` ile bellekte uygulayan
 bir sahte servisle değiştirir (`src/test-utils/fake-flights-server.ts`). Hook'lar ve API modülü
@@ -191,7 +193,7 @@ okuyucu ona ayrı ulaşır. Dokunma alanları en az 44pt, hatalar `alert` olarak
 | 2.5 Favoriler, anında tutarlılık          | `features/favorites`                                | `favorites-screen.test.tsx`                                |
 | 2.5 Kalıcılık, açılışta silmeme           | `favorites-store.ts`                                | `favorites-store.test.ts`                                  |
 | 2.6 Yükleniyor / boş / hata / tekrar dene | `flight-list-state.ts`, `components/state-view.tsx` | `flight-list-state.test.ts`, `flight-list-screen.test.tsx` |
-| 2.7 En az iki davranış testi              | —                                                   | 77 test                                                    |
+| 2.7 En az iki davranış testi              | —                                                   | 83 test                                                    |
 
 ## 6. P1 — yapılanlar ve doğrulama
 
@@ -233,13 +235,38 @@ sıralamayı hızlıca değiştirin.
 - **VoiceOver / TalkBack ile elle tur yapılmadı**; erişilebilirlik rol ve adları testlerle
   doğrulanıyor.
 
-## 8. Harcanan süre
+## 8. Güvenlik
+
+Uygulamada giriş, ödeme ya da kişisel veri yok; risk yüzeyi küçük. Yine de uygulamanın
+kontrolü dışındaki üç girdi (ağ yanıtı, cihaz depolaması, derin bağlantı) sınırda doğrulanıyor.
+
+| Konu                       | Önlem                                                                                                                                                                                              | Nerede                                        |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Sunucu yanıtına güven      | Yanıt gövdesi çalışma zamanında sözleşmeye göre doğrulanır; uymayan yanıt ekranı çökertmez, "Tekrar dene" sunan hataya dönüşür                                                                     | `api/flight-response-guards.ts`               |
+| Yanıt vermeyen sunucu      | İstekler 15 sn sonra zaman aşımına uğrar; hiçbir ekran sonsuza kadar beklemez                                                                                                                      | `api/http-client.ts`                          |
+| Depolamadaki veriye güven  | Favoriler okunurken her kayıt tam olarak doğrulanır; bozuk ya da değiştirilmiş kayıt atılır. Aksi halde tek bozuk kayıt uygulamayı her açılışta çökertirdi                                         | `features/favorites/favorites-storage.ts`     |
+| Derin bağlantı parametresi | `flight/[id]` içindeki kimlik biçim kontrolünden geçer; kimliğe benzemeyen değer ağa hiç gönderilmez. Geçerli kimlikler URL'ye `encodeURIComponent` ile yazılır                                    | `features/flights/flight.ts`, `use-flight.ts` |
+| Hata metinlerinin sızması  | Kullanıcıya gösterilen tüm hata metinleri uygulamada yazılıdır; sunucunun ya da istisnanın kendi metni ekrana basılmaz                                                                             | `api/api-error.ts`                            |
+| Beklenmeyen render hatası  | Kök hata sınırı, uygulamanın kapanması yerine nötr bir mesaj ve "Tekrar dene" gösterir                                                                                                             | `components/app-error-boundary.tsx`           |
+| Gizli bilgi                | Repoda anahtar, parola ya da token yok (geçmiş tarandı). `EXPO_PUBLIC_*` değişkenleri pakete gömüldüğü için yalnızca gizli olmayan servis adresi için kullanılıyor; `.env` dosyaları yok sayılıyor | `.gitignore`                                  |
+| Saklanan veri              | Yalnızca favori uçuşlar, şifresiz AsyncStorage'da. Hassas veri olmadığı için güvenli depolama (Keychain/Keystore) gerekmiyor                                                                       | —                                             |
+
+**Bağımlılık taraması.** `npm audit` yüksek ya da kritik bulgu göstermiyor. Orta seviyedeki 22
+bulgunun tamamı `glob` / `minimatch` kaynaklı ve Expo CLI ile Jest'in derleme zamanı
+bağımlılıklarında; uygulama paketine girmiyorlar. Önerilen düzeltme Expo'yu SDK 52'ye düşürmek
+olduğu için uygulanmadı.
+
+**Bilinçli olarak yapılmayanlar.** Mock servis düz HTTP ile çalışıyor; gerçek bir serviste
+yalnızca HTTPS kullanılmalı ve sertifika sabitleme değerlendirilmeli. Kimlik doğrulama, istek
+imzalama ve kök/jailbreak tespiti case kapsamında değil.
+
+## 9. Harcanan süre
 
 Okuma, planlama, kurulum, geliştirme, test ve README dahil toplam: **yaklaşık 1 saat 20 dakika**
 (6 saatlik sınırın altında). Süre, çalışma boyunca açık tutulan bir sayaçla takip edildi.
 Yapay zekâ desteği kodun yazım süresini belirgin biçimde kısalttı.
 
-## 9. Yapay zekâ kullanımı
+## 10. Yapay zekâ kullanımı
 
 Geliştirmede **Claude Code** (Anthropic) kullandım.
 
@@ -262,7 +289,7 @@ Geliştirmede **Claude Code** (Anthropic) kullandım.
 
 **Çıktıyı nasıl doğruladım**
 
-- Otomatik: her fazda `npm run check` (ESLint, TypeScript strict, 77 test). Testler gerçek
+- Otomatik: her fazda `npm run check` (ESLint, TypeScript strict, 83 test). Testler gerçek
   `case-kit/flights.json` verisiyle ve sözleşmeyi uygulayan sahte servisle çalışıyor.
 - Testlerin kendisi: sayfalama testi, ilk yazılan kodda aynı sayfanın iki kez istendiğini
   yakaladı ve kod buna göre düzeltildi. Sırasız yanıt testi için kod kasıtlı bozulup testin
