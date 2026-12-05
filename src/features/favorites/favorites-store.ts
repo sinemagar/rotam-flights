@@ -80,3 +80,11 @@ export function useIsFavorite(flightId: string): boolean {
     state.favorites.some((favorite) => favorite.flight.id === flightId),
   );
 }
+
+/** The flight as it was saved, if it is a favorite. */
+export function useFavoriteFlight(flightId: string): Flight | undefined {
+  return useStore(
+    favoritesStore,
+    (state) => state.favorites.find((favorite) => favorite.flight.id === flightId)?.flight,
+  );
+}
