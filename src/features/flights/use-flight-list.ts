@@ -50,6 +50,10 @@ export function useFlightList(filters: FlightListFilters): FlightListViewModel {
     initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.meta.hasMore ? lastPage.meta.page + 1 : undefined),
     select: toFlightListData,
+    // Pages of a filter combination are dropped as soon as the user switches away from
+    // it. Coming back to that combination starts again from page 1 instead of restoring
+    // a half-scrolled list from the cache.
+    gcTime: 0,
   });
 
   const snapshot = {
