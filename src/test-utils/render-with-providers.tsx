@@ -11,9 +11,14 @@ afterEach(() => {
   activeClients.splice(0).forEach((client) => client.clear());
 });
 
+type RenderOptions = {
+  /** Reuse the client of an earlier render, to share its cache like two screens of one app do. */
+  queryClient?: QueryClient;
+};
+
 /** Renders with the same query client configuration the app uses, isolated per test. */
-export async function renderWithProviders(ui: ReactElement) {
-  const queryClient = createQueryClient();
+export async function renderWithProviders(ui: ReactElement, options: RenderOptions = {}) {
+  const queryClient = options.queryClient ?? createQueryClient();
   activeClients.push(queryClient);
 
   const view = await render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
