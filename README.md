@@ -302,7 +302,7 @@ root/jailbreak detection are outside the scope of the case.
 
 ## 9. Time spent
 
-Reading, planning, setup, development, testing and the README, in total: **2 hours 15 minutes**
+Reading, planning, setup, development, testing and the README, in total: **2 hours 40 minutes**
 (under the 6-hour limit). Time was measured with a countdown timer kept open throughout the
 work. AI assistance shortened the time spent writing code considerably.
 
