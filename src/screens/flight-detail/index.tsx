@@ -32,7 +32,11 @@ export function FlightDetailScreen({ flightId }: FlightDetailScreenProps) {
       <StateView
         icon={detail.isNotFound ? 'help-circle-outline' : 'cloud-offline-outline'}
         title={detail.isNotFound ? 'Uçuş bulunamadı' : 'Uçuş yüklenemedi'}
-        description={detail.errorMessage}
+        description={
+          detail.isNotFound
+            ? 'Bu uçuş artık mevcut değil ya da bağlantı hatalı.'
+            : detail.errorMessage
+        }
         announce
         action={detail.isNotFound ? undefined : { title: 'Tekrar dene', onPress: detail.retry }}
       />
