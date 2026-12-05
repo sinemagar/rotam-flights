@@ -130,4 +130,100 @@ describe('FlightListScreen', () => {
     expect(screen.queryByText('Uçuşlar yüklenemedi')).not.toBeOnTheScreen();
     expect(screen.queryByTestId('flight-list')).not.toBeOnTheScreen();
   });
+  describe('filter and sort', () => {
+    const directCheapestFirst = expectedFlights({ sort: 'price', onlyDirect: true });
+    const shortestFirst = expectedFlights({ sort: 'duration', onlyDirect: false });
+
+    function toggleOnlyDirect(value: boolean) {
+      return fireEvent(
+        screen.getByRole('switch', { name: 'Yalnızca direkt' }),
+        'valueChange',
+        value,
+      );
+    }
+
+    it('starts with cheapest first selected and the direct-only filter off', async () => {
+      await renderWithProviders(<FlightListScreen />);
+      await screen.findByText(cheapestFirst[0]!.flightNumber);
+
+      expect(screen.getByRole('radio', { name: 'En düşük fiyat' })).toBeChecked();
+      expect(screen.getByRole('radio', { name: 'En kısa süre' })).not.toBeChecked();
+      expect(screen.getByRole('switch', { name: 'Yalnızca direkt' })).not.toBeChecked();
+    });
+
+    it('asks the server for direct flights from page 1 and replaces the previous results', async () => {
+      await renderWithProviders(<FlightListScreen />);
+      const connecting = cheapestFirst.find((flight) => flight.stops === 1)!;
+      await screen.findByText(connecting.flightNumber);
+
+      await toggleOnlyDirect(true);
+
+      expect(await screen.findByText(directCheapestFirst[0]!.flightNumber)).toBeOnTheScreen();
+      expect(screen.queryByText(connecting.flightNumber)).not.toBeOnTheScreen();
+      expect(
+        screen.getByText(new RegExp(`${directCheapestFirst.length} uçuş bulundu`)),
+      ).toBeOnTheScreen();
+      expect(screen.getByRole('switch', { name: 'Yalnızca direkt' })).toBeChecked();
+      expect(server.listRequests.at(-1)).toEqual({
+        page: 1,
+        limit: 8,
+        sort: 'price',
+        onlyDirect: true,
+      });
+    });
+
+    it('resets pagination to page 1 when the sort changes after more pages were loaded', async () => {
+      await renderWithProviders(<FlightListScreen />);
+      await screen.findByText(cheapestFirst[0]!.flightNumber);
+      await reachEndOfList();
+      await waitFor(() => expect(server.listRequests).toHaveLength(2));
+
+      await fireEvent.press(screen.getByRole('radio', { name: 'En kısa süre' }));
+
+      expect(await screen.findByText(shortestFirst[0]!.flightNumber)).toBeOnTheScreen();
+      expect(screen.getByRole('radio', { name: 'En kısa süre' })).toBeChecked();
+      expect(server.listRequests.map(({ page, sort }) => ({ page, sort }))).toEqual([
+        { page: 1, sort: 'price' },
+        { page: 2, sort: 'price' },
+        { page: 1, sort: 'duration' },
+      ]);
+    });
+
+    it('starts from page 1 again when returning to a combination seen before', async () => {
+      await renderWithProviders(<FlightListScreen />);
+      await screen.findByText(cheapestFirst[0]!.flightNumber);
+      await reachEndOfList();
+      await waitFor(() => expect(server.listRequests).toHaveLength(2));
+
+      await toggleOnlyDirect(true);
+      await screen.findByText(new RegExp(`${directCheapestFirst.length} uçuş bulundu`));
+      await toggleOnlyDirect(false);
+      await screen.findByText(/24 uçuş bulundu/);
+
+      expect(server.listRequests.map(({ page, onlyDirect }) => ({ page, onlyDirect }))).toEqual([
+        { page: 1, onlyDirect: false },
+        { page: 2, onlyDirect: false },
+        { page: 1, onlyDirect: true },
+        { page: 1, onlyDirect: false },
+      ]);
+    });
+
+    it('explains an empty filtered result and lets the user clear the filter', async () => {
+      await renderWithProviders(<FlightListScreen />);
+      await screen.findByText(cheapestFirst[0]!.flightNumber);
+
+      server.setForceEmpty(true);
+      await toggleOnlyDirect(true);
+
+      expect(await screen.findByText('Bu filtreyle uçuş bulunamadı')).toBeOnTheScreen();
+      expect(screen.queryByText('Uçuş bulunamadı')).not.toBeOnTheScreen();
+
+      server.setForceEmpty(false);
+      await fireEvent.press(screen.getByRole('button', { name: 'Filtreyi temizle' }));
+
+      expect(await screen.findByText(cheapestFirst[0]!.flightNumber)).toBeOnTheScreen();
+      expect(screen.getByRole('switch', { name: 'Yalnızca direkt' })).not.toBeChecked();
+      expect(server.listRequests.at(-1)).toMatchObject({ page: 1, onlyDirect: false });
+    });
+  });
 });
