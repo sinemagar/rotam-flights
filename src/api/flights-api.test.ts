@@ -1,5 +1,12 @@
 import { ApiError } from './api-error';
+import type { FlightDto } from './flight.types';
 import { buildFlightListQueryString, fetchFlightById, fetchFlightList } from './flights-api';
+import { REQUEST_TIMEOUT_MS } from './http-client';
+
+import flightsFixture from '../../case-kit/flights.json';
+
+const validFlight = (flightsFixture as FlightDto[])[0]!;
+const validMeta = { page: 1, limit: 8, total: 1, totalPages: 1, hasMore: false };
 
 function jsonResponse(status: number, body: unknown): Response {
   return {
@@ -37,7 +44,7 @@ describe('flights api', () => {
   });
 
   it('requests the list endpoint with the serialized query and returns the body', async () => {
-    const body = { items: [], meta: { page: 1, total: 0 } };
+    const body = { items: [validFlight], meta: validMeta };
     fetchMock.mockResolvedValue(jsonResponse(200, body));
 
     const result = await fetchFlightList({ page: 1, limit: 8, sort: 'price', onlyDirect: true });
@@ -50,16 +57,25 @@ describe('flights api', () => {
   });
 
   it('passes the abort signal through so a request can be cancelled', async () => {
-    fetchMock.mockResolvedValue(jsonResponse(200, { items: [], meta: {} }));
+    // The request stays pending until its signal is aborted, like a real slow request.
+    fetchMock.mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(Object.assign(new Error('Aborted'), { name: 'AbortError' })),
+          );
+        }),
+    );
     const controller = new AbortController();
 
-    await fetchFlightList({ page: 1 }, controller.signal);
+    const request = fetchFlightList({ page: 1 }, controller.signal);
+    controller.abort();
 
-    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBe(controller.signal);
+    await expect(request).rejects.toMatchObject({ name: 'AbortError' });
   });
 
   it('requests a single flight by its encoded id', async () => {
-    fetchMock.mockResolvedValue(jsonResponse(200, { item: { id: 'FL013' } }));
+    fetchMock.mockResolvedValue(jsonResponse(200, { item: validFlight }));
 
     await fetchFlightById('FL013');
 
@@ -93,5 +109,54 @@ describe('flights api', () => {
     fetchMock.mockRejectedValue(abortError);
 
     await expect(fetchFlightList({ page: 1 })).rejects.toBe(abortError);
+  });
+
+  it('rejects a response that does not match the contract instead of passing it on', async () => {
+    const malformed = [
+      { items: 'not-a-list', meta: validMeta },
+      { items: [{ ...validFlight, departureAt: 'yesterday' }], meta: validMeta },
+      { items: [{ ...validFlight, priceMinor: '189900' }], meta: validMeta },
+      { items: [{ ...validFlight, origin: null }], meta: validMeta },
+      { items: [validFlight] },
+    ];
+
+    for (const body of malformed) {
+      fetchMock.mockResolvedValue(jsonResponse(200, body));
+      await expect(fetchFlightList({ page: 1 })).rejects.toMatchObject({
+        name: 'ApiError',
+        kind: 'invalid-response',
+      });
+    }
+  });
+
+  it('accepts both "not included" (0) and "unknown" (null) baggage as valid', async () => {
+    const items = [
+      { ...validFlight, baggageKg: 0 },
+      { ...validFlight, baggageKg: null },
+    ];
+    fetchMock.mockResolvedValue(jsonResponse(200, { items, meta: validMeta }));
+
+    await expect(fetchFlightList({ page: 1 })).resolves.toMatchObject({ items });
+  });
+
+  it('gives up with a timeout error when the server never answers', async () => {
+    jest.useFakeTimers();
+    try {
+      fetchMock.mockImplementation(
+        (_url, init) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () =>
+              reject(Object.assign(new Error('Aborted'), { name: 'AbortError' })),
+            );
+          }),
+      );
+
+      const request = fetchFlightList({ page: 1 }).catch((thrown: unknown) => thrown);
+      await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+
+      expect(await request).toMatchObject({ name: 'ApiError', kind: 'timeout' });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

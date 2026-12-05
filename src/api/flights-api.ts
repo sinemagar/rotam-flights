@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 import { resolveApiBaseUrl } from './api-base-url';
+import { isFlightDetailResponse, isFlightListResponse } from './flight-response-guards';
 import type { FlightDetailResponse, FlightListQuery, FlightListResponse } from './flight.types';
 import { getJson } from './http-client';
 
@@ -34,9 +35,12 @@ export function fetchFlightList(
 ): Promise<FlightListResponse> {
   const queryString = buildFlightListQueryString(query);
   const url = queryString ? `${baseUrl}/flights?${queryString}` : `${baseUrl}/flights`;
-  return getJson<FlightListResponse>(url, signal);
+  return getJson(url, { validate: isFlightListResponse, signal });
 }
 
 export function fetchFlightById(id: string, signal?: AbortSignal): Promise<FlightDetailResponse> {
-  return getJson<FlightDetailResponse>(`${baseUrl}/flights/${encodeURIComponent(id)}`, signal);
+  return getJson(`${baseUrl}/flights/${encodeURIComponent(id)}`, {
+    validate: isFlightDetailResponse,
+    signal,
+  });
 }
