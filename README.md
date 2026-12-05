@@ -16,11 +16,11 @@ npm run ios    # ayrı bir terminalde
 
 ## Komutlar
 
-| Komut | Açıklama |
-|---|---|
-| `npm run mock` | `case-kit/` içindeki mock HTTP servisini başlatır |
-| `npm run ios` / `npm run android` | Uygulamayı simülatörde/emülatörde açar |
-| `npm test` | Testleri çalıştırır |
-| `npm run lint` | ESLint |
-| `npm run typecheck` | TypeScript tip kontrolü |
-| `npm run check` | lint + typecheck + test |
+| Komut                             | Açıklama                                          |
+| --------------------------------- | ------------------------------------------------- |
+| `npm run mock`                    | `case-kit/` içindeki mock HTTP servisini başlatır |
+| `npm run ios` / `npm run android` | Uygulamayı simülatörde/emülatörde açar            |
+| `npm test`                        | Testleri çalıştırır                               |
+| `npm run lint`                    | ESLint                                            |
+| `npm run typecheck`               | TypeScript tip kontrolü                           |
+| `npm run check`                   | lint + typecheck + test                           |
