@@ -1,18 +1,26 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { FlightCard } from '@/components/flight-card';
 import { LoadingView, StateView } from '@/components/state-view';
 import type { Flight } from '@/features/flights/flight';
-import { DEFAULT_FLIGHT_LIST_FILTERS } from '@/features/flights/flight-list-filters';
+import {
+  DEFAULT_FLIGHT_LIST_FILTERS,
+  type FlightListFilters,
+} from '@/features/flights/flight-list-filters';
 import { useFlightList } from '@/features/flights/use-flight-list';
 import { colors, spacing, typography } from '@/theme';
 
+import { FlightListFilterBar } from './flight-list-filter-bar';
 import { FlightListFooter } from './flight-list-footer';
 
 export function FlightListScreen() {
   const router = useRouter();
-  const list = useFlightList(DEFAULT_FLIGHT_LIST_FILTERS);
+  // Lives in the screen: the list stays mounted under the detail screen, so the
+  // selection survives navigating there and back without any persistence.
+  const [filters, setFilters] = useState<FlightListFilters>(DEFAULT_FLIGHT_LIST_FILTERS);
+  const list = useFlightList(filters);
 
   const openDetail = (flight: Flight) => {
     router.push({ pathname: '/flight/[id]', params: { id: flight.id } });
@@ -20,6 +28,8 @@ export function FlightListScreen() {
 
   return (
     <View style={styles.screen}>
+      <FlightListFilterBar filters={filters} onChange={setFilters} />
+
       {list.status === 'loading' ? <LoadingView label="Uçuşlar yükleniyor" /> : null}
 
       {list.status === 'error' ? (
@@ -31,7 +41,19 @@ export function FlightListScreen() {
         />
       ) : null}
 
-      {list.status === 'empty' ? (
+      {list.status === 'empty' && filters.onlyDirect ? (
+        <StateView
+          icon="funnel-outline"
+          title="Bu filtreyle uçuş bulunamadı"
+          description="Yalnızca direkt uçuşlar gösteriliyor. Filtreyi kaldırarak tüm uçuşları görebilirsin."
+          action={{
+            title: 'Filtreyi temizle',
+            onPress: () => setFilters({ ...filters, onlyDirect: false }),
+          }}
+        />
+      ) : null}
+
+      {list.status === 'empty' && !filters.onlyDirect ? (
         <StateView
           icon="airplane-outline"
           title="Uçuş bulunamadı"
