@@ -227,5 +227,32 @@ describe('FlightListScreen', () => {
       expect(screen.getByRole('switch', { name: 'Yalnızca direkt' })).not.toBeChecked();
       expect(server.listRequests.at(-1)).toMatchObject({ page: 1, onlyDirect: false });
     });
+    it('shows the latest selection even when an older response arrives last', async () => {
+      const latest = expectedFlights({ sort: 'duration', onlyDirect: true });
+      // On the first page of the stale direct-only-by-price result, but not of the latest one.
+      const latestFirstPage = latest.slice(0, 8);
+      const staleOnlyFlight = directCheapestFirst
+        .slice(0, 8)
+        .find((flight) => !latestFirstPage.some((other) => other.id === flight.id))!;
+      server.holdResponses();
+      await renderWithProviders(<FlightListScreen />);
+
+      // Three requests are now pending: the default list, direct-only, direct-only by duration.
+      await toggleOnlyDirect(true);
+      await fireEvent.press(screen.getByRole('radio', { name: 'En kısa süre' }));
+      await waitFor(() => expect(server.listRequests).toHaveLength(3));
+
+      // The response for the latest selection is delivered first, the stale ones after it.
+      server.releaseResponses('newest-first');
+
+      expect(await screen.findByText(latest[0]!.flightNumber)).toBeOnTheScreen();
+      // Give the stale responses every chance to overwrite the result.
+      await new Promise<void>((resolve) => setTimeout(resolve, 50));
+
+      expect(screen.getByText(new RegExp(`${latest.length} uçuş bulundu`))).toBeOnTheScreen();
+      expect(screen.getByText(latest[0]!.flightNumber)).toBeOnTheScreen();
+      expect(screen.queryByText(cheapestFirst[0]!.flightNumber)).not.toBeOnTheScreen();
+      expect(screen.queryByText(staleOnlyFlight.flightNumber)).not.toBeOnTheScreen();
+    });
   });
 });

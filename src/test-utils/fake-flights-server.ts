@@ -113,10 +113,14 @@ export function installFakeFlightsServer() {
     holdResponses() {
       held = [];
     },
-    releaseResponses() {
+    /**
+     * Delivers the held responses. `newest-first` hands them back in the opposite
+     * order of the requests, like `/debug/mode?value=race` can.
+     */
+    releaseResponses(order: 'oldest-first' | 'newest-first' = 'oldest-first') {
       const queue = held ?? [];
       held = null;
-      queue.forEach((resolve) => resolve());
+      (order === 'newest-first' ? [...queue].reverse() : queue).forEach((resolve) => resolve());
     },
   };
 }
