@@ -11,14 +11,24 @@ type StateViewProps = {
   title: string;
   description?: string;
   action?: { title: string; onPress: () => void };
+  /** Announce the message to screen readers as soon as it appears. Use for errors. */
+  announce?: boolean;
 };
 
 /** Full-area message for the empty and error states of a screen, with an optional action. */
-export function StateView({ icon, title, description, action }: StateViewProps) {
+export function StateView({ icon, title, description, action, announce }: StateViewProps) {
   return (
     <View style={styles.container}>
-      <Ionicons name={icon} size={40} color={colors.textSecondary} />
-      <Text style={[typography.headline, styles.text]}>{title}</Text>
+      {/* Decorative: the title already says what the icon shows. */}
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Ionicons name={icon} size={40} color={colors.textSecondary} />
+      </View>
+      <Text
+        style={[typography.headline, styles.text]}
+        accessibilityRole={announce ? 'alert' : 'header'}
+      >
+        {title}
+      </Text>
       {description ? <Text style={[typography.caption, styles.text]}>{description}</Text> : null}
       {action ? (
         <Button title={action.title} onPress={action.onPress} style={styles.action} />

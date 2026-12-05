@@ -37,6 +37,7 @@ export function FlightListScreen() {
         <StateView
           icon="cloud-offline-outline"
           title="Uçuşlar yüklenemedi"
+          announce
           description={list.errorMessage}
           action={{ title: 'Tekrar dene', onPress: list.retry }}
         />
