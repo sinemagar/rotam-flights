@@ -33,6 +33,7 @@ export function FlightDetailScreen({ flightId }: FlightDetailScreenProps) {
         icon={detail.isNotFound ? 'help-circle-outline' : 'cloud-offline-outline'}
         title={detail.isNotFound ? 'Uçuş bulunamadı' : 'Uçuş yüklenemedi'}
         description={detail.errorMessage}
+        announce
         action={detail.isNotFound ? undefined : { title: 'Tekrar dene', onPress: detail.retry }}
       />
     );
