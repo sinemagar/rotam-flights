@@ -8,6 +8,10 @@ uygulaması.
 | ------------------------------------------ | ------------------------------------------- | ------------------------------------------------------ | ------------------------------------------ | ---------------------------------------- |
 | ![Uçuş listesi](docs/screenshots/list.png) | ![Uçuş detayı](docs/screenshots/detail.png) | ![Boş favoriler](docs/screenshots/favorites-empty.png) | ![Hata durumu](docs/screenshots/error.png) | ![Boş sonuç](docs/screenshots/empty.png) |
 
+| Android: filtre ve sıralama                                                  | Android: favoriler                                              |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| ![Android'de filtrelenmiş liste](docs/screenshots/android-list-filtered.png) | ![Android'de favoriler](docs/screenshots/android-favorites.png) |
+
 ## İçindekiler
 
 1. [Kurulum ve çalıştırma](#1-kurulum-ve-çalıştırma)
@@ -70,15 +74,32 @@ curl localhost:4000/debug/reset
 
 ## 2. Doğrulanan platform
 
-- **iOS Simulator:** iPhone 16 Pro Max, iOS 18.3, Expo Go.
-- **Fiziksel cihaz:** iPhone, Expo Go (aynı Wi-Fi ağında).
-- **Android:** çalıştırılmadı. Kod platforma özel bir şey içermiyor ve servis adresi
-  Android için de çözülüyor, ancak doğrulanmadığı için çalıştığını iddia etmiyorum.
+| Platform | Cihaz                                  | Nasıl                      |
+| -------- | -------------------------------------- | -------------------------- |
+| iOS      | iPhone 16 Pro Max simülatörü, iOS 18.3 | Expo Go                    |
+| iOS      | iPhone 17 Pro (fiziksel cihaz)         | Expo Go, aynı Wi-Fi ağında |
+| Android  | Pixel emülatörü, Android 15 (API 35)   | Expo Go 58.0.6             |
+
+**Android emülatöründe** elle denenen akışlar: liste ve toplam sayı; sıralama ve "Yalnızca
+direkt" (17 uçuş); son sayfaya kadar kaydırma ("Tüm uçuşlar listelendi"); detayı açıp geri
+dönünce filtre, sıralama ve kaydırma konumunun korunması; favoriye ekleme ve Favoriler sekmesinde
+görünmesi; uygulama tamamen kapatılıp açıldıktan sonra favorilerin durması; `/debug/fail-once`
+ile hata ekranı ve "Tekrar dene"; `/debug/mode?value=race` altında filtrenin hızlı değiştirilmesi
+(ekranda son seçim kaldı).
+
+**Fiziksel iPhone'da:** listenin mock servisten gelmesi ve **uygulama tamamen kapatılıp
+açıldıktan sonra favorilerin korunması**.
+
+**iOS simülatöründe:** liste, detay (ertesi gün varan FL024 dahil), boş favoriler, hata ve boş
+sonuç ekranları, bozuk kimlikli derin bağlantı.
+
+Servis adresi iki platformda da ayarsız çözüldü; Android'de düz HTTP için ek yapılandırma
+gerekmedi (Expo Go).
 
 ## 3. Testler
 
 ```bash
-npm test             # 83 test, 13 dosya
+npm test             # 88 test, 13 dosya
 npm run check        # lint + typecheck + test
 ```
 
@@ -92,7 +113,7 @@ npm run check        # lint + typecheck + test
 | Birim      | `src/features/favorites/favorites-store.test.ts`          | Ekle/çıkar, yeniden açılışta geri yükleme, açılışta kayıtların silinmemesi                                                              |
 | Ekran      | `src/screens/flight-list/flight-list-screen.test.tsx`     | Sayfalama, tek istek garantisi, filtre değişiminde sıfırlama, tekrar dene, boş durum, sırasız yanıt                                     |
 | Ekran      | `src/screens/flight-detail/flight-detail-screen.test.tsx` | Tarihler, bagaj metinleri, favori, hata ve bulunamadı durumları                                                                         |
-| Ekran      | `src/screens/favorites/favorites-screen.test.tsx`         | Boş durum, çıkarma, liste ile anında tutarlılık                                                                                         |
+| Ekran      | `src/screens/favorites/favorites-screen.test.tsx`         | Boş durum, çıkarma, liste ile anında tutarlılık, kayıtlı kopyanın tazelenmesi, depolama hatası mesajı                                   |
 | Bileşen    | `src/components/app-error-boundary.test.tsx`              | Hata sınırı hata metnini göstermiyor, tekrar dene sunuyor                                                                               |
 | Navigasyon | `src/app-navigation.test.tsx`                             | Gerçek rota ağacıyla: detaydan dönünce filtre, sıralama ve sayfalar korunuyor                                                           |
 
@@ -157,9 +178,11 @@ başlangıç state'i depolamaya gidemez; depolama okunamazsa da yazılmaz ("okuy
 aynı şey değil). Yazmalar sıraya alınır.
 
 **Favoride uçuşun tamamı saklanır** (kimlik değil). Favoriler ekranı ağ beklemeden açılır ve
-ayrı bir yükleniyor/hata durumu gerektirmez. Bedeli: fiyat değişirse kayıt bayatlar. Bunu
-hafifletmek için detay ekranı kayıtlı kopyayı hemen gösterir, güncel veriyi arka planda çeker.
-Gerçek üründe kimlikleri saklayıp `GET /flights?ids=` ile tazelerdim.
+ayrı bir yükleniyor/hata durumu gerektirmez. Bedeli kaydın bayatlayabilmesidir; bunu iki şey
+hafifletir: favoriler ekranı açıldığında kayıtlı uçuşlar tek istekle (`GET /flights?ids=`)
+tazelenir, detay ekranı da kayıtlı kopyayı hemen gösterip güncel veriyi arka planda çeker.
+Tazeleme en iyi çaba esasına göre çalışır: sürerken ve başarısız olursa kayıtlı kopya ekranda
+kalır, kullanıcıya hata gösterilmez.
 
 **Wire tipi ile ekran modeli ayrı.** `FlightDto` sözleşmedir; ekranlar `Flight` ile çalışır
 (`toFlight`). Bagaj üç durumlu bir tiptir (`included` / `not-included` / `unknown`): `0` ile
@@ -193,7 +216,7 @@ okuyucu ona ayrı ulaşır. Dokunma alanları en az 44pt, hatalar `alert` olarak
 | 2.5 Favoriler, anında tutarlılık          | `features/favorites`                                | `favorites-screen.test.tsx`                                |
 | 2.5 Kalıcılık, açılışta silmeme           | `favorites-store.ts`                                | `favorites-store.test.ts`                                  |
 | 2.6 Yükleniyor / boş / hata / tekrar dene | `flight-list-state.ts`, `components/state-view.tsx` | `flight-list-state.test.ts`, `flight-list-screen.test.tsx` |
-| 2.7 En az iki davranış testi              | —                                                   | 83 test                                                    |
+| 2.7 En az iki davranış testi              | —                                                   | 88 test                                                    |
 
 ## 6. P1 — yapılanlar ve doğrulama
 
@@ -214,26 +237,29 @@ bekletilir, yanıtlar **ters sırada** teslim edilir, ekranda son seçimin sonuc
 servis iptal sinyalini bilerek yok sayar; iptalin yetişmediği en kötü durum sınanır.
 Testin gerçekten bir şey yakaladığını görmek için filtreler sorgu anahtarından geçici olarak
 çıkarıldı: bu test dahil 6 test kırıldı, geri alınınca geçti.
-Elle yeniden üretmek için: `curl "localhost:4000/debug/mode?value=race"`, ardından filtre ve
-sıralamayı hızlıca değiştirin.
+Elle: Android emülatöründe `curl "localhost:4000/debug/mode?value=race"` sonrası filtre ve
+sıralama art arda beş kez değiştirildi; ekranda son seçimin sonucu (fiyata göre, 17 direkt uçuş)
+kaldı.
 
 ## 7. Bilinen eksikler
 
-- **Android'de doğrulanmadı.**
-- **Favori kopyası bayatlayabilir.** Favoriler ekranı kayıt anındaki fiyatı gösterir; güncel
-  veri yalnızca detay açılınca çekilir.
-- **Depolama okunamazsa** o oturumda favori butonları devre dışı kalır ve kullanıcıya bir mesaj
-  gösterilmez (yalnızca konsola uyarı yazılır).
+- **Favori tazelemesi oturumda bir kez yapılır** (favoriler ekranı ilk açıldığında). Uygulama
+  açıkken değişen bir fiyat, o uçuşun detayı açılana ya da uygulama yeniden başlatılana kadar
+  eski görünür.
 - **Hidrasyon sırasında** (milisaniyeler) favori butonu devre dışıdır; bu sürede yapılan
   dokunuş kuyruğa alınmaz.
 - **Çekerek yenileme yok.** Veri sabit olduğu için `staleTime: Infinity`; gerçek fiyat verisinde
   kısa bir tazelik süresi ve yenileme gerekir.
 - **Ekran testlerinde** `FlatList` sanallaştırması nedeniyle ikinci sayfanın kartları değil,
   gönderilen istekler ve altbilgi durumu doğrulanır.
-- **Uçtan uca (E2E) test ve CI yok.** Bir sonraki adım olarak Maestro ile tek bir "favorile →
-  kapat → aç" akışı ve lint/typecheck/test çalıştıran bir GitHub Actions işi eklerdim.
+- **Uçtan uca (E2E) test yok.** Cihaz üzerindeki akışlar elle doğrulandı; bir sonraki adım
+  Maestro ile "favorile → kapat → aç" akışını otomatikleştirmek olurdu.
 - **VoiceOver / TalkBack ile elle tur yapılmadı**; erişilebilirlik rol ve adları testlerle
   doğrulanıyor.
+- **Android'de yalnızca emülatörde** denendi, fiziksel Android cihazda değil.
+
+Kapatılanlar: Android doğrulaması, favori kopyasının tazelenmesi, depolama okunamadığında
+kullanıcıya mesaj ve tekrar deneme, CI (`.github/workflows/ci.yml`: lint, tip kontrolü, test).
 
 ## 8. Güvenlik
 
@@ -280,21 +306,24 @@ Geliştirmede **Claude Code** (Anthropic) kullandım.
 **Benim yaptıklarım**
 
 - Çalışma şeklini ve kapsamı belirledim: işin fazlara bölünmesi, her faz için ayrı branch ve
-  pull request, P0'ın eksiksiz olması, sade ama özenli bir arayüz, testlerin fazların içinde
-  yazılması.
-- Her fazın sonunda durup uygulamayı iOS Simulator'da ve kendi iPhone'umda (Expo Go) denedim;
-  bir sonraki faza benim onayımla geçildi ve pull request'ler bu onaydan sonra birleştirildi.
-- Kararların gerekçelerini faz faz gözden geçirdim; bu README'deki mimari bölümü o
-  gerekçelerin özetidir.
+  pull request, P0'ın eksiksiz olması, testlerin fazların içinde yazılması.
+- Her fazın pull request'ini birleştirmeden önce inceledim (code review) ve bir sonraki faza
+  benim onayımla geçildi.
+- Mimari ve tasarımda yön verdiğim düzenlemeler: bileşen tabanlı yapının ve dosya düzeninin
+  baştan şart koşulması; arayüzün sade ama özenli olması; ana işlev bittikten sonra ayrı bir
+  güvenlik fazı açılması (yanıt doğrulama, zaman aşımı ve hata sınırı bu fazın çıktısı); bilinen
+  eksiklerin kapatılması (Android doğrulaması, favorilerin tazelenmesi, depolama hatası mesajı).
+- Her fazın sonunda uygulamayı iOS Simulator'da ve kendi iPhone'umda (iPhone 17 Pro, Expo Go)
+  denedim; favorilerin uygulama kapatılıp açıldıktan sonra korunduğunu cihazda doğruladım.
 
 **Çıktıyı nasıl doğruladım**
 
-- Otomatik: her fazda `npm run check` (ESLint, TypeScript strict, 83 test). Testler gerçek
+- Otomatik: her fazda `npm run check` (ESLint, TypeScript strict, 88 test). Testler gerçek
   `case-kit/flights.json` verisiyle ve sözleşmeyi uygulayan sahte servisle çalışıyor.
 - Testlerin kendisi: sayfalama testi, ilk yazılan kodda aynı sayfanın iki kez istendiğini
   yakaladı ve kod buna göre düzeltildi. Sırasız yanıt testi için kod kasıtlı bozulup testin
   kırıldığı görüldü.
-- Elle: mock servisin `/debug/*` uçlarıyla hata, boş sonuç ve yavaş yanıt senaryoları;
-  cihazda liste, filtre, detay ve favori akışları.
+- Elle: mock servisin `/debug/*` uçlarıyla hata, boş sonuç ve sırasız yanıt senaryoları; iOS ve
+  Android'de liste, filtre, detay ve favori akışları.
 - Sürüm farkları: Expo SDK 58 ile değişen API'ler (ör. sekme ve stack importları) model
   bilgisinden değil, kurulu paketlerin tip tanımlarından doğrulandı.
