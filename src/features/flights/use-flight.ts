@@ -4,7 +4,7 @@ import { ApiError, getErrorMessage } from '@/api/api-error';
 import type { FlightDetailResponse, FlightListResponse } from '@/api/flight.types';
 import { fetchFlightById } from '@/api/flights-api';
 
-import { type Flight, toFlight } from './flight';
+import { type Flight, isValidFlightId, toFlight } from './flight';
 import { flightQueryKeys } from './flight-query-keys';
 
 export type FlightDetailViewModel = {
@@ -24,11 +24,15 @@ export type FlightDetailViewModel = {
  */
 export function useFlight(id: string): FlightDetailViewModel {
   const queryClient = useQueryClient();
+  // The id may come from a deep link. Anything that is not id-shaped is answered as
+  // "not found" locally and never reaches the network.
+  const isValidId = isValidFlightId(id);
 
   const query = useQuery({
     queryKey: flightQueryKeys.detail(id),
     queryFn: ({ signal }) => fetchFlightById(id, signal),
     select: (response) => toFlight(response.item),
+    enabled: isValidId,
     initialData: (): FlightDetailResponse | undefined => {
       const loadedLists = queryClient.getQueriesData<InfiniteData<FlightListResponse>>({
         queryKey: flightQueryKeys.lists,
@@ -43,8 +47,9 @@ export function useFlight(id: string): FlightDetailViewModel {
 
   return {
     flight: query.data,
-    isLoading: query.isPending,
-    isNotFound: query.error instanceof ApiError && query.error.code === 'FLIGHT_NOT_FOUND',
+    isLoading: isValidId && query.isPending,
+    isNotFound:
+      !isValidId || (query.error instanceof ApiError && query.error.code === 'FLIGHT_NOT_FOUND'),
     errorMessage: query.isError ? getErrorMessage(query.error) : undefined,
     retry: () => void query.refetch({ cancelRefetch: false }),
   };

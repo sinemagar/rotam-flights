@@ -7,6 +7,9 @@ import { createQueryClient } from '@/api/query-client';
 import { favoritesStore } from '@/features/favorites/favorites-store';
 import { colors } from '@/theme';
 
+// Expo Router renders this export in place of any route below that throws while rendering.
+export { AppErrorBoundary as ErrorBoundary } from '@/components/app-error-boundary';
+
 export default function RootLayout() {
   const [queryClient] = useState(createQueryClient);
 

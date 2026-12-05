@@ -127,4 +127,12 @@ describe('FlightDetailScreen', () => {
     expect(await screen.findByText(saved.airline)).toBeOnTheScreen();
     expect(screen.queryByText('Uçuş yüklenemedi')).not.toBeOnTheScreen();
   });
+
+  it('answers a malformed id from a deep link locally, without sending it to the server', async () => {
+    await renderWithProviders(<FlightDetailScreen flightId="../../debug/reset?x=1" />);
+
+    expect(screen.getByText('Uçuş bulunamadı')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Tekrar dene' })).not.toBeOnTheScreen();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
 });

@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { Flight } from '@/features/flights/flight';
+import { type Flight, isFlight } from '@/features/flights/flight';
 
 /** A saved flight: the full flight as it was when saved, plus when it was saved. */
 export type FavoriteFlight = {
@@ -14,20 +14,21 @@ export type FavoriteFlight = {
  */
 export const FAVORITES_STORAGE_KEY = 'rotam/favorites/v1';
 
+/**
+ * Device storage is outside the app's control: it can hold data written by an older
+ * version, or be edited on a rooted device or through a backup. Each entry is checked
+ * in full, because a single malformed favorite would otherwise crash the favorites
+ * screen on every launch.
+ */
 function isFavoriteFlight(value: unknown): value is FavoriteFlight {
   if (typeof value !== 'object' || value === null) return false;
   const { flight, savedAt } = value as Partial<FavoriteFlight>;
-  return (
-    typeof savedAt === 'number' &&
-    typeof flight === 'object' &&
-    flight !== null &&
-    typeof flight.id === 'string'
-  );
+  return typeof savedAt === 'number' && Number.isFinite(savedAt) && isFlight(flight);
 }
 
 /**
- * Reads the saved favorites. Unreadable content (corrupted or unexpected JSON) is
- * treated as "nothing saved" — it cannot be recovered. A failing storage read, on
+ * Reads the saved favorites. Unreadable content (corrupted JSON) is treated as "nothing
+ * saved" and entries that fail validation are dropped — neither can be recovered. A failing storage read, on
  * the other hand, is thrown so the caller does not mistake it for an empty list.
  */
 export async function loadFavorites(): Promise<FavoriteFlight[]> {

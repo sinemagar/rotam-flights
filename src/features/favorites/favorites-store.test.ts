@@ -136,4 +136,21 @@ describe('favorites store', () => {
     expect(AsyncStorage.setItem).not.toHaveBeenCalled();
     warn.mockRestore();
   });
+
+  it('drops stored entries that are not complete flights and keeps the valid ones', async () => {
+    const tampered = [
+      { flight: flightA, savedAt: 2 },
+      { flight: { id: flightB.id }, savedAt: 1 },
+      { flight: { ...flightB, origin: null }, savedAt: 1 },
+      { flight: { ...flightB, departureAt: 'not-a-date' }, savedAt: 1 },
+      { flight: { ...flightB, id: '../../etc/passwd' }, savedAt: 1 },
+      'garbage',
+      null,
+    ];
+    await AsyncStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(tampered));
+
+    const store = await startApp();
+
+    expect(savedIds(store)).toEqual([flightA.id]);
+  });
 });
