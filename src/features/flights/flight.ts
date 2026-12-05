@@ -53,3 +53,45 @@ export function toFlight(dto: FlightDto): Flight {
     baggage: toBaggage(dto.baggageKg),
   };
 }
+
+/**
+ * Flight ids come from the service (`FL001`…) but also from outside the app: a deep
+ * link can put any text in the `flight/[id]` route. Only id-shaped values are accepted.
+ */
+export function isValidFlightId(id: unknown): id is string {
+  return typeof id === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(id);
+}
+
+/**
+ * Checks data that claims to be a `Flight` but was not produced by `toFlight` in this
+ * run — in practice, favorites read back from device storage.
+ */
+export function isFlight(value: unknown): value is Flight {
+  if (typeof value !== 'object' || value === null) return false;
+  const flight = value as Partial<Flight>;
+  const isAirport = (airport: Partial<Airport> | undefined) =>
+    typeof airport?.code === 'string' &&
+    typeof airport.city === 'string' &&
+    typeof airport.name === 'string';
+  const isTimestamp = (timestamp: unknown) =>
+    typeof timestamp === 'string' && !Number.isNaN(Date.parse(timestamp));
+  const baggageKind = flight.baggage?.kind;
+
+  return (
+    isValidFlightId(flight.id) &&
+    typeof flight.flightNumber === 'string' &&
+    typeof flight.airline === 'string' &&
+    isAirport(flight.origin) &&
+    isAirport(flight.destination) &&
+    isTimestamp(flight.departureAt) &&
+    isTimestamp(flight.arrivalAt) &&
+    typeof flight.arrivalDayOffset === 'number' &&
+    typeof flight.durationMinutes === 'number' &&
+    typeof flight.isDirect === 'boolean' &&
+    typeof flight.priceMinor === 'number' &&
+    typeof flight.currency === 'string' &&
+    (baggageKind === 'not-included' ||
+      baggageKind === 'unknown' ||
+      (baggageKind === 'included' && typeof flight.baggage?.kg === 'number'))
+  );
+}
