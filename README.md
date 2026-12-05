@@ -1,330 +1,346 @@
-# Rotam — Uçuş Keşfi
+# Rotam — Flight Explorer
 
-İstanbul → Antalya uçuşlarını karşılaştırmak, sunucu tarafında filtreleyip sıralamak ve
-beğenilen uçuşları kalıcı olarak favorilere kaydetmek için React Native (Expo) + TypeScript
-uygulaması.
+**English** · [Türkçe](README.tr.md)
 
-| Liste                                      | Detay                                       | Favoriler (boş)                                        | Hata                                       | Boş sonuç                                |
-| ------------------------------------------ | ------------------------------------------- | ------------------------------------------------------ | ------------------------------------------ | ---------------------------------------- |
-| ![Uçuş listesi](docs/screenshots/list.png) | ![Uçuş detayı](docs/screenshots/detail.png) | ![Boş favoriler](docs/screenshots/favorites-empty.png) | ![Hata durumu](docs/screenshots/error.png) | ![Boş sonuç](docs/screenshots/empty.png) |
+A React Native (Expo) + TypeScript app for comparing Istanbul → Antalya flights, filtering and
+sorting them on the server, and saving favorites that survive an app restart.
 
-| Android: filtre ve sıralama                                                  | Android: favoriler                                              |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| ![Android'de filtrelenmiş liste](docs/screenshots/android-list-filtered.png) | ![Android'de favoriler](docs/screenshots/android-favorites.png) |
+The interface is in Turkish, as the case specifies; UI strings quoted below are followed by
+their meaning where it matters.
 
-## İçindekiler
+| List                                      | Detail                                        | Favorites (empty)                                        | Error                                      | Empty result                                |
+| ----------------------------------------- | --------------------------------------------- | -------------------------------------------------------- | ------------------------------------------ | ------------------------------------------- |
+| ![Flight list](docs/screenshots/list.png) | ![Flight detail](docs/screenshots/detail.png) | ![Empty favorites](docs/screenshots/favorites-empty.png) | ![Error state](docs/screenshots/error.png) | ![Empty result](docs/screenshots/empty.png) |
 
-1. [Kurulum ve çalıştırma](#1-kurulum-ve-çalıştırma)
-2. [Doğrulanan platform](#2-doğrulanan-platform)
-3. [Testler](#3-testler)
-4. [Mimari kararlar](#4-mimari-kararlar)
-5. [Kabul kriterleri nerede karşılanıyor](#5-kabul-kriterleri-nerede-karşılanıyor)
-6. [P1 — yapılanlar ve doğrulama](#6-p1--yapılanlar-ve-doğrulama)
-7. [Bilinen eksikler](#7-bilinen-eksikler)
-8. [Güvenlik](#8-güvenlik)
-9. [Harcanan süre](#9-harcanan-süre)
-10. [Yapay zekâ kullanımı](#10-yapay-zekâ-kullanımı)
+| Android: filter and sort                                                | Android: favorites                                              |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------- |
+| ![Filtered list on Android](docs/screenshots/android-list-filtered.png) | ![Favorites on Android](docs/screenshots/android-favorites.png) |
 
-## 1. Kurulum ve çalıştırma
+## Contents
 
-**Sürümler**
+1. [Setup and running](#1-setup-and-running)
+2. [Verified platforms](#2-verified-platforms)
+3. [Tests](#3-tests)
+4. [Architecture decisions](#4-architecture-decisions)
+5. [Where each acceptance criterion is met](#5-where-each-acceptance-criterion-is-met)
+6. [P1 — what was done and how it was verified](#6-p1--what-was-done-and-how-it-was-verified)
+7. [Known gaps](#7-known-gaps)
+8. [Security](#8-security)
+9. [Time spent](#9-time-spent)
+10. [Use of AI](#10-use-of-ai)
 
-|              | Sürüm                                       |
-| ------------ | ------------------------------------------- |
-| Node         | 24.2.0 (18+ yeterli)                        |
-| npm          | 11.3.0 — kilit dosyası: `package-lock.json` |
-| Expo SDK     | 58 (`expo` 58.1.1, `expo-router` 58.0.34)   |
-| React Native | 0.88.1                                      |
-| React        | 19.3.0                                      |
-| TypeScript   | 6.0.3 (strict)                              |
+## 1. Setup and running
 
-**Adımlar**
+**Versions**
+
+|              | Version                                   |
+| ------------ | ----------------------------------------- |
+| Node         | 24.2.0 (18+ is enough)                    |
+| npm          | 11.3.0 — lockfile: `package-lock.json`    |
+| Expo SDK     | 58 (`expo` 58.1.1, `expo-router` 58.0.34) |
+| React Native | 0.88.1                                    |
+| React        | 19.3.0                                    |
+| TypeScript   | 6.0.3 (strict)                            |
+
+**Steps**
 
 ```bash
 npm install
 
-# 1. terminal — mock servis (http://localhost:4000)
+# Terminal 1 — mock service (http://localhost:4000)
 npm run mock
 
-# 2. terminal — uygulama
+# Terminal 2 — the app
 npm run ios        # iOS Simulator (Expo Go)
 npm run android    # Android Emulator (Expo Go)
 ```
 
-Mock servisin doğrulaması: `curl "http://localhost:4000/flights?page=1&limit=8&sort=price"`
-ilk üç kayıt `FL004`, `FL009`, `FL006` olmalı.
+To check the mock service: `curl "http://localhost:4000/flights?page=1&limit=8&sort=price"`
+must return `FL004`, `FL009`, `FL006` as the first three records.
 
-**Servis adresi.** Ayar gerekmez: uygulama mock servisi, JS paketini sunan bilgisayarda
-(Expo dev sunucusunun adresi, port 4000) arar. Bu adres iOS Simulator, Android Emulator ve
-aynı ağdaki fiziksel cihazdan erişilebilir. Farklı bir adres için:
+**Service address.** No configuration is needed: the app looks for the mock service on the
+machine that serves the JS bundle (the Expo dev server's host, port 4000). That address is
+reachable from the iOS Simulator, the Android Emulator and a physical device on the same
+network. To point at a different address:
 
 ```bash
 EXPO_PUBLIC_API_URL=http://192.168.1.50:4000 npm run ios
 ```
 
-**Senaryoları denemek** (uygulama açıkken, ayrı terminalden):
+**Trying the scenarios** (with the app open, from another terminal):
 
 ```bash
-curl localhost:4000/debug/fail-once            # sonraki istek 500 → "Tekrar dene"
-curl "localhost:4000/debug/mode?value=slow"    # 3 sn gecikme → yükleniyor durumları
-curl "localhost:4000/debug/mode?value=race"    # sırasız yanıtlar
-curl "localhost:4000/debug/empty?value=on"     # boş sonuç
+curl localhost:4000/debug/fail-once            # next request returns 500 → "Tekrar dene" (Retry)
+curl "localhost:4000/debug/mode?value=slow"    # 3 s delay → loading states
+curl "localhost:4000/debug/mode?value=race"    # out-of-order responses
+curl "localhost:4000/debug/empty?value=on"     # empty result
 curl localhost:4000/debug/reset
 ```
 
-## 2. Doğrulanan platform
+## 2. Verified platforms
 
-| Platform | Cihaz                                  | Nasıl                      |
-| -------- | -------------------------------------- | -------------------------- |
-| iOS      | iPhone 16 Pro Max simülatörü, iOS 18.3 | Expo Go                    |
-| iOS      | iPhone 17 Pro (fiziksel cihaz)         | Expo Go, aynı Wi-Fi ağında |
-| Android  | Pixel emülatörü, Android 15 (API 35)   | Expo Go 58.0.6             |
+| Platform | Device                                | How                        |
+| -------- | ------------------------------------- | -------------------------- |
+| iOS      | iPhone 16 Pro Max simulator, iOS 18.3 | Expo Go                    |
+| iOS      | iPhone 17 Pro (physical device)       | Expo Go, on the same Wi-Fi |
+| Android  | Pixel emulator, Android 15 (API 35)   | Expo Go 58.0.6             |
 
-**Android emülatöründe** elle denenen akışlar: liste ve toplam sayı; sıralama ve "Yalnızca
-direkt" (17 uçuş); son sayfaya kadar kaydırma ("Tüm uçuşlar listelendi"); detayı açıp geri
-dönünce filtre, sıralama ve kaydırma konumunun korunması; favoriye ekleme ve Favoriler sekmesinde
-görünmesi; uygulama tamamen kapatılıp açıldıktan sonra favorilerin durması; `/debug/fail-once`
-ile hata ekranı ve "Tekrar dene"; `/debug/mode?value=race` altında filtrenin hızlı değiştirilmesi
-(ekranda son seçim kaldı).
+**On the Android emulator**, exercised by hand: the list and the total count; sorting and
+"Yalnızca direkt" (direct only; 17 flights); scrolling to the last page ("Tüm uçuşlar
+listelendi", all flights listed); filter, sort and scroll position preserved after opening a
+detail and coming back; adding a favorite and seeing it in the Favorites tab; favorites still
+there after the app is fully closed and reopened; the error screen and "Tekrar dene" with
+`/debug/fail-once`; changing the filter rapidly under `/debug/mode?value=race` (the screen ended
+on the last selection).
 
-**Fiziksel iPhone'da:** listenin mock servisten gelmesi, **uygulama tamamen kapatılıp
-açıldıktan sonra favorilerin korunması** ve VoiceOver ile tur (kart, favori butonu, sıralama
-seçenekleri, "Yalnızca direkt" anahtarı).
+**On the physical iPhone:** the list loading from the mock service, **favorites preserved after
+the app is fully closed and reopened**, and a VoiceOver pass (card, favorite button, sort
+options, the "Yalnızca direkt" switch).
 
-**iOS simülatöründe:** liste, detay (ertesi gün varan FL024 dahil), boş favoriler, hata ve boş
-sonuç ekranları, bozuk kimlikli derin bağlantı.
+**On the iOS simulator:** list, detail (including FL024, which lands the next day), empty
+favorites, error and empty-result screens, and a deep link with a malformed id.
 
-Servis adresi iki platformda da ayarsız çözüldü; Android'de düz HTTP için ek yapılandırma
-gerekmedi (Expo Go).
+The service address resolved without configuration on both platforms; Android needed no extra
+setup for plain HTTP (Expo Go).
 
-## 3. Testler
+## 3. Tests
 
 ```bash
-npm test             # 88 test, 13 dosya
+npm test             # 88 tests, 13 files
 npm run check        # lint + typecheck + test
 ```
 
-| Katman     | Dosya                                                     | Ne doğrular                                                                                                                             |
-| ---------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Birim      | `src/api/flights-api.test.ts`                             | Filtre/sıralama parametrelerinin üretimi, hata gövdesinin `ApiError`'a çevrilmesi, iptal, zaman aşımı, sözleşmeye uymayan yanıtın reddi |
-| Birim      | `src/features/flights/flight-list-filters.test.ts`        | Varsayılan filtre ve istek parametreleri                                                                                                |
-| Birim      | `src/features/flights/flight.test.ts`                     | Bagaj `0` / `null` ayrımı, direkt/aktarmalı, ertesi gün varış                                                                           |
-| Birim      | `src/features/flights/flight-list-state.test.ts`          | Yükleniyor / hata / boş / içerik durumlarının türetilmesi                                                                               |
-| Birim      | `src/utils/*.test.ts`                                     | Fiyat, süre, saat ve tarih biçimlendirme; cihaz saat diliminden bağımsızlık                                                             |
-| Birim      | `src/features/favorites/favorites-store.test.ts`          | Ekle/çıkar, yeniden açılışta geri yükleme, açılışta kayıtların silinmemesi                                                              |
-| Ekran      | `src/screens/flight-list/flight-list-screen.test.tsx`     | Sayfalama, tek istek garantisi, filtre değişiminde sıfırlama, tekrar dene, boş durum, sırasız yanıt                                     |
-| Ekran      | `src/screens/flight-detail/flight-detail-screen.test.tsx` | Tarihler, bagaj metinleri, favori, hata ve bulunamadı durumları                                                                         |
-| Ekran      | `src/screens/favorites/favorites-screen.test.tsx`         | Boş durum, çıkarma, liste ile anında tutarlılık, kayıtlı kopyanın tazelenmesi, depolama hatası mesajı                                   |
-| Bileşen    | `src/components/app-error-boundary.test.tsx`              | Hata sınırı hata metnini göstermiyor, tekrar dene sunuyor                                                                               |
-| Navigasyon | `src/app-navigation.test.tsx`                             | Gerçek rota ağacıyla: detaydan dönünce filtre, sıralama ve sayfalar korunuyor                                                           |
+| Layer      | File                                                      | What it verifies                                                                                                              |
+| ---------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Unit       | `src/api/flights-api.test.ts`                             | Filter/sort parameter generation, error body mapped to `ApiError`, cancellation, timeout, rejection of off-contract responses |
+| Unit       | `src/features/flights/flight-list-filters.test.ts`        | Default filters and request parameters                                                                                        |
+| Unit       | `src/features/flights/flight.test.ts`                     | Baggage `0` vs `null`, direct/connecting, next-day arrival                                                                    |
+| Unit       | `src/features/flights/flight-list-state.test.ts`          | Deriving the loading / error / empty / content states                                                                         |
+| Unit       | `src/utils/*.test.ts`                                     | Price, duration, time and date formatting; independence from the device time zone                                             |
+| Unit       | `src/features/favorites/favorites-store.test.ts`          | Add/remove, restore after restart, saved favorites not wiped at startup                                                       |
+| Screen     | `src/screens/flight-list/flight-list-screen.test.tsx`     | Pagination, single-request guarantee, reset on filter change, retry, empty state, out-of-order responses                      |
+| Screen     | `src/screens/flight-detail/flight-detail-screen.test.tsx` | Dates, baggage wording, favorite, error and not-found states                                                                  |
+| Screen     | `src/screens/favorites/favorites-screen.test.tsx`         | Empty state, removal, immediate consistency with the list, refreshing saved copies, storage failure message                   |
+| Component  | `src/components/app-error-boundary.test.tsx`              | The error boundary hides the error text and offers a retry                                                                    |
+| Navigation | `src/app-navigation.test.tsx`                             | With the real route tree: filter, sort and pages are preserved when returning from the detail                                 |
 
-Ekran testleri `fetch`'i, `case-kit` sözleşmesini aynı `flights.json` ile bellekte uygulayan
-bir sahte servisle değiştirir (`src/test-utils/fake-flights-server.ts`). Hook'lar ve API modülü
-mock'lanmaz; test, uygulamanın gerçekten gönderdiği istek parametrelerini görür. Snapshot testi
-yoktur.
+Screen tests replace `fetch` with a fake service that implements the `case-kit` contract in
+memory, backed by the same `flights.json` (`src/test-utils/fake-flights-server.ts`). Hooks and
+the API module are not mocked; a test sees the request parameters the app really sends. There
+are no snapshot tests.
 
-## 4. Mimari kararlar
+## 4. Architecture decisions
 
 ```
 src/
-  app/          Expo Router rotaları — yalnızca rota dosyaları, mantık içermez
-  screens/      Ekran gövdeleri ve o ekrana özel bileşenler
-  components/   Birden fazla ekranda kullanılan arayüz (FlightCard, Button, StateView)
+  app/          Expo Router routes — route files only, no logic
+  screens/      Screen bodies and components private to one screen
+  components/   UI shared by more than one screen (FlightCard, Button, StateView)
   features/
-    flights/    Uçuş modeli, filtreler, liste ve detay hook'ları
-    favorites/  Favori store'u, depolama, favori butonu
-  api/          HTTP istemcisi, uç noktalar, wire tipleri, hata tipi
-  utils/        Saf biçimlendiriciler
-  theme/        Renk, boşluk, tipografi belirteçleri
-case-kit/       Verilen mock servis (olduğu gibi)
+    flights/    Flight model, filters, list and detail hooks
+    favorites/  Favorites store, storage, favorite button
+  api/          HTTP client, endpoints, wire types, error type
+  utils/        Pure formatters
+  theme/        Color, spacing and typography tokens
+case-kit/       The provided mock service (verbatim)
 ```
 
-Bağımlılık yönü tek: `app → screens → features → api`. `src/app`, `src/screens` ve
-`src/components` altında `fetch` veya API istemcisinin doğrudan kullanımı bir ESLint kuralıyla
-hata sayılır.
+Dependencies point one way: `app → screens → features → api`. Using `fetch` or the API client
+directly under `src/app`, `src/screens` or `src/components` is an error enforced by an ESLint
+rule.
 
-**Expo + Expo Router.** Case native modül gerektirmiyor; Expo Go ile build almadan simülatörde
-ve cihazda çalışıyor. Detay rotası sekmelerin _üstündeki_ kök stack'te: hem Uçuşlar hem
-Favoriler'den açılıyor ve açıkken liste ekranı altta mount kalıyor. Filtre, sıralama, yüklenmiş
-sayfalar ve kaydırma konumunun geri dönüşte korunması bunun doğal sonucu.
+**Expo + Expo Router.** The case needs no native module; with Expo Go the app runs on a
+simulator and a device without a build. The detail route lives in the root stack _above_ the
+tabs: it opens from both Flights and Favorites, and the list screen stays mounted underneath
+while it is open. Preserving the filter, sort, loaded pages and scroll position on return is a
+direct consequence of that.
 
-**Sunucu verisi için TanStack Query.** Sayfalama, önbellek, iptal ve yükleniyor/hata durumu
-gerektiren veri sunucu verisidir; bunu elle yazmak aynı şeyin daha hatalı bir kopyası olurdu.
-Üç ayar bilinçli:
+**TanStack Query for server data.** Data that needs pagination, caching, cancellation and
+loading/error state is server data; writing that by hand would produce a buggier copy of the
+same thing. Three settings are deliberate:
 
-- _Filtreler sorgu anahtarının parçası._ Her sıralama/filtre kombinasyonunun sayfaları ayrı
-  kayıtta durur. Seçim değişince sayfalama kendiliğinden 1'den başlar ve eski sonuç yenisine
-  karışamaz; "sıfırlamayı unutma" diye bir hata türü kalmaz.
-- _`retry: false`._ Hata kullanıcıya gösterilir ve "Tekrar dene" onun kararıdır; arka planda
-  sessizce tekrarlanmaz.
-- _Liste sorgusunda `gcTime: 0`._ Ayrılınan kombinasyonun sayfaları atılır; daha önce görülen
-  bir seçime dönüldüğünde de sayfa 1'den başlanır.
+- _Filters are part of the query key._ Each sort/filter combination keeps its pages in its own
+  cache entry. When the selection changes, pagination starts from 1 by construction and an old
+  result cannot mix into the new one; "forgot to reset" is not a bug that can exist.
+- _`retry: false`._ A failure is shown to the user and "Tekrar dene" (Retry) is their decision;
+  nothing is retried silently in the background.
+- _`gcTime: 0` on the list query._ Pages of a combination are dropped once the user leaves it;
+  returning to a selection seen before also starts from page 1.
 
-**Aynı sayfanın iki kez istenmemesi.** `onEndReached` kaydırmada, layout değişiminde ve art arda
-tetiklenebilir. İki katman var: (1) sonraki sayfa yalnızca sayfa varsa, istek sürmüyorsa ve
-önceki deneme başarısız olmadıysa istenir; (2) `fetchNextPage({ cancelRefetch: false })`.
-İkincisi gerekli: iki olay React yeniden render etmeden gelirse ikisi de eski
-`isFetching = false` değerini görür ve varsayılan davranış süren isteği iptal edip yeniden
-gönderir. Bunu geliştirme sırasında test yakaladı.
+**Never requesting the same page twice.** `onEndReached` can fire on scroll, on layout changes
+and repeatedly. There are two layers: (1) the next page is requested only if there is one,
+nothing is in flight and the previous attempt did not fail; (2)
+`fetchNextPage({ cancelRefetch: false })`. The second one is necessary: if two events arrive
+before React re-renders, both still see the old `isFetching = false`, and the default behaviour
+cancels the in-flight request and sends it again. A test caught this during development.
 
-**Durumlar tek değerden.** Liste gövdesi `loading | error | empty | content` değerlerinden
-yalnızca birini çizer (`flight-list-state.ts`); üst üste binme yapısal olarak mümkün değil.
-Sonraki sayfanın ilerlemesi ve hatası listenin altında, satır içi gösterilir; yüklü uçuşlar
-ekranda kalır ve "Tekrar dene" yalnızca başarısız sayfayı ister.
+**One value drives the states.** The list body renders exactly one of
+`loading | error | empty | content` (`flight-list-state.ts`); overlapping states are
+structurally impossible. Progress and errors for further pages are shown inline under the list;
+loaded flights stay on screen and "Tekrar dene" requests only the page that failed.
 
-**Favoriler için Zustand + AsyncStorage.** Favoriler üç ekranda okunan küçük bir istemci
-state'i; tek store, seçicilerle. `persist` middleware'i yerine açık bir `hydrate()` var, çünkü
-case'in kuralı burada görünür olmalı: `hydrated` false iken store **hiç yazmaz**. Açılışta boş
-başlangıç state'i depolamaya gidemez; depolama okunamazsa da yazılmaz ("okuyamadım" ile "boş"
-aynı şey değil). Yazmalar sıraya alınır.
+**Zustand + AsyncStorage for favorites.** Favorites are a small piece of client state read by
+three screens: one store, with selectors. Instead of the `persist` middleware there is an
+explicit `hydrate()`, because the case's rule should be visible here: while `hydrated` is false
+the store **never writes**. The empty initial state cannot reach storage at startup; if storage
+cannot be read, nothing is written either ("could not read" is not the same as "empty").
+Writes are queued.
 
-**Favoride uçuşun tamamı saklanır** (kimlik değil). Favoriler ekranı ağ beklemeden açılır ve
-ayrı bir yükleniyor/hata durumu gerektirmez. Bedeli kaydın bayatlayabilmesidir; bunu iki şey
-hafifletir: favoriler ekranı açıldığında kayıtlı uçuşlar tek istekle (`GET /flights?ids=`)
-tazelenir, detay ekranı da kayıtlı kopyayı hemen gösterip güncel veriyi arka planda çeker.
-Tazeleme en iyi çaba esasına göre çalışır: sürerken ve başarısız olursa kayıtlı kopya ekranda
-kalır, kullanıcıya hata gösterilmez.
+**A favorite stores the whole flight** (not just its id). The favorites screen opens without
+waiting for the network and needs no loading/error state of its own. The cost is that a saved
+copy can go stale; two things soften that: when the favorites screen opens, the saved flights
+are refreshed in a single request (`GET /flights?ids=`), and the detail screen shows the saved
+copy immediately while fetching current data in the background. The refresh is best effort:
+while it runs, and if it fails, the saved copy stays on screen and no error is shown.
 
-**Wire tipi ile ekran modeli ayrı.** `FlightDto` sözleşmedir; ekranlar `Flight` ile çalışır
-(`toFlight`). Bagaj üç durumlu bir tiptir (`included` / `not-included` / `unknown`): `0` ile
-`null`'ın `if (!baggageKg)` ile karıştırılması derleme zamanında engellenir.
+**Wire type and screen model are separate.** `FlightDto` is the contract; screens work with
+`Flight` (`toFlight`). Baggage is a three-case type (`included` / `not-included` / `unknown`),
+so confusing `0` with `null` through an `if (!baggageKg)` is prevented at compile time.
 
-**Saat, tarih ve fiyat elle biçimlendirilir.** Saatler sabit UTC+3 ile hesaplanır (Türkiye 2016'dan
-beri yaz saati uygulamıyor), cihazın saat dilimi sonucu etkilemez; testler farklı `TZ`
-değerleriyle de geçer. `Intl` çıktısı JS motorunun dil verisine bağlı olduğu için tek dilli bu
-uygulamada tercih edilmedi.
+**Time, date and price are formatted by hand.** Times are computed with a fixed UTC+3 offset
+(Türkiye has not observed daylight saving since 2016), so the device time zone cannot affect the
+result; the tests also pass under different `TZ` values. `Intl` output depends on the JS
+engine's locale data, so it was not used in this single-language app.
 
-**Stil.** `StyleSheet` + küçük bir tema dosyası. Koyu tema, animasyon ve UI kiti kapsam dışı.
+**Styling.** `StyleSheet` plus a small theme file. Dark theme, animation and UI kits are out of
+scope.
 
-**Erişilebilirlik.** Sıralama `radio` + `checked`, filtre yerel `Switch`, favori `selected`
-durumunu bildirir. Seçili durumlar renk dışında biçim veya işaretle de belli (onay işareti,
-dolu/boş kalp). Kartın tek cümlelik erişilebilir adı var; favori butonu kartın dokunulabilir
-alanının içinde değil yanında durduğu için hem detay navigasyonunu tetiklemez hem de ekran
-okuyucu ona ayrı ulaşır. Dokunma alanları en az 44pt, hatalar `alert` olarak duyurulur.
+**Accessibility.** Sorting reports `radio` + `checked`, the filter is a native `Switch`, the
+favorite reports `selected`. Selected states are also conveyed by shape or a mark, not by color
+alone (check mark, filled/outlined heart). A card has a one-sentence accessible name; the
+favorite button sits next to the card's pressable area rather than inside it, so it cannot
+trigger navigation to the detail and a screen reader can reach it separately. Touch targets are
+at least 44pt and errors are announced as `alert`.
 
-## 5. Kabul kriterleri nerede karşılanıyor
+## 5. Where each acceptance criterion is met
 
-| Madde                                     | Uygulama                                            | Test                                                       |
+| Criterion                                 | Implementation                                      | Test                                                       |
 | ----------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------- |
-| 2.1 Liste, toplam sayı, detay açma        | `screens/flight-list`, `components/flight-card.tsx` | `flight-list-screen.test.tsx`                              |
-| 2.1 Favori detay açmaz                    | `flight-card.tsx` (kardeş öğe)                      | `favorites-screen.test.tsx`                                |
-| 2.2 Sayfalama, tek istek, `hasMore`       | `features/flights/use-flight-list.ts`               | `flight-list-screen.test.tsx`                              |
-| 2.3 Sunucu tarafı filtre/sıralama         | `flight-list-filters.ts`, `api/flights-api.ts`      | `flights-api.test.ts`, `flight-list-filters.test.ts`       |
-| 2.3 Sayfalama sıfırlama                   | `flight-query-keys.ts`                              | `flight-list-screen.test.tsx`                              |
-| 2.3 Boş filtre + temizle                  | `screens/flight-list/index.tsx`                     | `flight-list-screen.test.tsx`                              |
-| 2.4 Tarih, bagaj `0` / `null`             | `screens/flight-detail`, `flight-labels.ts`         | `flight-detail-screen.test.tsx`, `flight.test.ts`          |
-| 2.4 Geri dönüşte liste korunur            | `app/_layout.tsx` (rota yapısı)                     | `app-navigation.test.tsx`                                  |
-| 2.5 Favoriler, anında tutarlılık          | `features/favorites`                                | `favorites-screen.test.tsx`                                |
-| 2.5 Kalıcılık, açılışta silmeme           | `favorites-store.ts`                                | `favorites-store.test.ts`                                  |
-| 2.6 Yükleniyor / boş / hata / tekrar dene | `flight-list-state.ts`, `components/state-view.tsx` | `flight-list-state.test.ts`, `flight-list-screen.test.tsx` |
-| 2.7 En az iki davranış testi              | —                                                   | 88 test                                                    |
+| 2.1 List, total count, opening the detail | `screens/flight-list`, `components/flight-card.tsx` | `flight-list-screen.test.tsx`                              |
+| 2.1 Favorite does not open the detail     | `flight-card.tsx` (sibling element)                 | `favorites-screen.test.tsx`                                |
+| 2.2 Pagination, single request, `hasMore` | `features/flights/use-flight-list.ts`               | `flight-list-screen.test.tsx`                              |
+| 2.3 Server-side filter and sort           | `flight-list-filters.ts`, `api/flights-api.ts`      | `flights-api.test.ts`, `flight-list-filters.test.ts`       |
+| 2.3 Pagination reset                      | `flight-query-keys.ts`                              | `flight-list-screen.test.tsx`                              |
+| 2.3 Empty filtered result + clear         | `screens/flight-list/index.tsx`                     | `flight-list-screen.test.tsx`                              |
+| 2.4 Dates, baggage `0` / `null`           | `screens/flight-detail`, `flight-labels.ts`         | `flight-detail-screen.test.tsx`, `flight.test.ts`          |
+| 2.4 List preserved on return              | `app/_layout.tsx` (route structure)                 | `app-navigation.test.tsx`                                  |
+| 2.5 Favorites, immediate consistency      | `features/favorites`                                | `favorites-screen.test.tsx`                                |
+| 2.5 Persistence, no wipe at startup       | `favorites-store.ts`                                | `favorites-store.test.ts`                                  |
+| 2.6 Loading / empty / error / retry       | `flight-list-state.ts`, `components/state-view.tsx` | `flight-list-state.test.ts`, `flight-list-screen.test.tsx` |
+| 2.7 At least two behavior tests           | —                                                   | 88 tests                                                   |
 
-## 6. P1 — yapılanlar ve doğrulama
+## 6. P1 — what was done and how it was verified
 
-İkisi de yapıldı.
+Both items are done.
 
-**1. Hata sonrası "Tekrar dene" ile başarılı liste (ekran etkileşim testi).**
-`flight-list-screen.test.tsx` → _recovers from a failed first load with "Tekrar dene"_: ilk istek
-500 döner, hata ekranı görünür, butona basılır, liste görünür. Ayrıca sonraki sayfa hatası için:
-yüklü uçuşlar kalır, kendiliğinden tekrar denenmez, buton yalnızca o sayfayı ister.
-Simülatörde `/debug/fail-once` ile hata ekranı görüldü.
+**1. A successful list after an error, through "Tekrar dene" (screen interaction test).**
+`flight-list-screen.test.tsx` → _recovers from a failed first load with "Tekrar dene"_: the
+first request returns 500, the error screen appears, the button is pressed, the list appears.
+For a failing further page as well: loaded flights stay, nothing is retried on its own, and the
+button requests only that page. The error screen was also seen on the simulator with
+`/debug/fail-once`.
 
-**2. Sırasız yanıt dayanıklılığı.**
-Ayrı bir mekanizma yazılmadı; tasarımın sonucu. Yanıt, ait olduğu filtre kombinasyonunun kaydına
-yazılır ve ekran yalnızca güncel kombinasyonu okur; ayrılınan isteğe `AbortSignal` ile iptal
-gönderilir.
-Test: _shows the latest selection even when an older response arrives last_ — üç istek
-bekletilir, yanıtlar **ters sırada** teslim edilir, ekranda son seçimin sonucu kalır. Sahte
-servis iptal sinyalini bilerek yok sayar; iptalin yetişmediği en kötü durum sınanır.
-Testin gerçekten bir şey yakaladığını görmek için filtreler sorgu anahtarından geçici olarak
-çıkarıldı: bu test dahil 6 test kırıldı, geri alınınca geçti.
-Elle: Android emülatöründe `curl "localhost:4000/debug/mode?value=race"` sonrası filtre ve
-sıralama art arda beş kez değiştirildi; ekranda son seçimin sonucu (fiyata göre, 17 direkt uçuş)
-kaldı.
+**2. Resilience to out-of-order responses.**
+No separate mechanism was written; it follows from the design. A response is written to the
+cache entry of the filter combination it belongs to, and the screen reads only the current
+combination; the request that was left behind is cancelled through `AbortSignal`.
+Test: _shows the latest selection even when an older response arrives last_ — three requests
+are held, the responses are delivered **in reverse order**, and the screen ends on the result
+of the last selection. The fake service deliberately ignores the abort signal, so the worst
+case, where cancellation does not arrive in time, is what gets tested.
+To confirm the test has teeth, the filters were temporarily removed from the query key: six
+tests including this one failed, and passed again once the change was reverted.
+By hand: on the Android emulator, after `curl "localhost:4000/debug/mode?value=race"`, the
+filter and sort were changed five times in a row; the screen ended on the result of the last
+selection (by price, 17 direct flights).
 
-## 7. Bilinen eksikler
+## 7. Known gaps
 
-- **Favori tazelemesi oturumda bir kez yapılır** (favoriler ekranı ilk açıldığında). Uygulama
-  açıkken değişen bir fiyat, o uçuşun detayı açılana ya da uygulama yeniden başlatılana kadar
-  eski görünür.
-- **Hidrasyon sırasında** (milisaniyeler) favori butonu devre dışıdır; bu sürede yapılan
-  dokunuş kuyruğa alınmaz.
-- **Çekerek yenileme yok.** Veri sabit olduğu için `staleTime: Infinity`; gerçek fiyat verisinde
-  kısa bir tazelik süresi ve yenileme gerekir.
-- **Ekran testlerinde** `FlatList` sanallaştırması nedeniyle ikinci sayfanın kartları değil,
-  gönderilen istekler ve altbilgi durumu doğrulanır.
-- **Uçtan uca (E2E) test yok.** Cihaz üzerindeki akışlar elle doğrulandı; bir sonraki adım
-  Maestro ile "favorile → kapat → aç" akışını otomatikleştirmek olurdu.
-- **TalkBack ile elle tur yapılmadı**; Android'de erişilebilirlik rol ve adları yalnızca
-  testlerle doğrulanıyor (iOS'ta VoiceOver ile denendi).
-- **Android'de yalnızca emülatörde** denendi, fiziksel Android cihazda değil.
+- **Favorites are refreshed once per session** (when the favorites screen first opens). A price
+  that changes while the app is open looks stale until that flight's detail is opened or the
+  app is restarted.
+- **During hydration** (milliseconds) the favorite button is disabled; a tap in that window is
+  not queued.
+- **No pull-to-refresh.** The data is fixed, hence `staleTime: Infinity`; real price data would
+  need a short freshness window and a refresh.
+- **In screen tests**, because of `FlatList` virtualization, the requests sent and the footer
+  state are asserted rather than the cards of the second page.
+- **No end-to-end (E2E) tests.** On-device flows were verified by hand; the next step would be
+  automating the "favorite → close → reopen" flow with Maestro.
+- **No manual TalkBack pass**; on Android, accessibility roles and names are verified by tests
+  only (VoiceOver was tried on iOS).
+- **Android was tried on an emulator only**, not on a physical Android device.
 
-Kapatılanlar: Android doğrulaması, favori kopyasının tazelenmesi, depolama okunamadığında
-kullanıcıya mesaj ve tekrar deneme, CI (`.github/workflows/ci.yml`: lint, tip kontrolü, test).
+Closed along the way: Android verification, refreshing saved favorites, a message and retry
+when storage cannot be read, CI (`.github/workflows/ci.yml`: lint, typecheck, tests).
 
-## 8. Güvenlik
+## 8. Security
 
-Uygulamada giriş, ödeme ya da kişisel veri yok; risk yüzeyi küçük. Yine de uygulamanın
-kontrolü dışındaki üç girdi (ağ yanıtı, cihaz depolaması, derin bağlantı) sınırda doğrulanıyor.
+The app has no sign-in, payment or personal data, so the attack surface is small. Still, the
+three inputs outside the app's control (network response, device storage, deep link) are
+validated at the boundary.
 
-| Konu                       | Önlem                                                                                                                                                                                              | Nerede                                        |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Sunucu yanıtına güven      | Yanıt gövdesi çalışma zamanında sözleşmeye göre doğrulanır; uymayan yanıt ekranı çökertmez, "Tekrar dene" sunan hataya dönüşür                                                                     | `api/flight-response-guards.ts`               |
-| Yanıt vermeyen sunucu      | İstekler 15 sn sonra zaman aşımına uğrar; hiçbir ekran sonsuza kadar beklemez                                                                                                                      | `api/http-client.ts`                          |
-| Depolamadaki veriye güven  | Favoriler okunurken her kayıt tam olarak doğrulanır; bozuk ya da değiştirilmiş kayıt atılır. Aksi halde tek bozuk kayıt uygulamayı her açılışta çökertirdi                                         | `features/favorites/favorites-storage.ts`     |
-| Derin bağlantı parametresi | `flight/[id]` içindeki kimlik biçim kontrolünden geçer; kimliğe benzemeyen değer ağa hiç gönderilmez. Geçerli kimlikler URL'ye `encodeURIComponent` ile yazılır                                    | `features/flights/flight.ts`, `use-flight.ts` |
-| Hata metinlerinin sızması  | Kullanıcıya gösterilen tüm hata metinleri uygulamada yazılıdır; sunucunun ya da istisnanın kendi metni ekrana basılmaz                                                                             | `api/api-error.ts`                            |
-| Beklenmeyen render hatası  | Kök hata sınırı, uygulamanın kapanması yerine nötr bir mesaj ve "Tekrar dene" gösterir                                                                                                             | `components/app-error-boundary.tsx`           |
-| Gizli bilgi                | Repoda anahtar, parola ya da token yok (geçmiş tarandı). `EXPO_PUBLIC_*` değişkenleri pakete gömüldüğü için yalnızca gizli olmayan servis adresi için kullanılıyor; `.env` dosyaları yok sayılıyor | `.gitignore`                                  |
-| Saklanan veri              | Yalnızca favori uçuşlar, şifresiz AsyncStorage'da. Hassas veri olmadığı için güvenli depolama (Keychain/Keystore) gerekmiyor                                                                       | —                                             |
+| Topic                       | Measure                                                                                                                                                                                        | Where                                         |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Trusting the server         | The response body is validated against the contract at run time; an off-contract response does not crash a screen, it becomes an error that offers "Tekrar dene"                               | `api/flight-response-guards.ts`               |
+| A server that never answers | Requests time out after 15 s; no screen waits forever                                                                                                                                          | `api/http-client.ts`                          |
+| Trusting stored data        | Every favorite is fully validated when read; a corrupted or tampered entry is dropped. Otherwise a single bad entry would crash the app on every launch                                        | `features/favorites/favorites-storage.ts`     |
+| Deep link parameter         | The id in `flight/[id]` is format-checked; a value that does not look like an id never reaches the network. Valid ids are written to the URL with `encodeURIComponent`                         | `features/flights/flight.ts`, `use-flight.ts` |
+| Leaking error text          | Every error message shown to the user is written in the app; text from the server or from an exception is never displayed                                                                      | `api/api-error.ts`                            |
+| Unexpected render error     | A root error boundary shows a neutral message and "Tekrar dene" instead of letting the app close                                                                                               | `components/app-error-boundary.tsx`           |
+| Secrets                     | No key, password or token in the repo (history was scanned). `EXPO_PUBLIC_*` variables are embedded in the bundle, so they are used only for the non-secret service address; `.env` is ignored | `.gitignore`                                  |
+| Stored data                 | Only favorite flights, in unencrypted AsyncStorage. Nothing sensitive, so secure storage (Keychain/Keystore) is not needed                                                                     | —                                             |
 
-**Bağımlılık taraması.** `npm audit` yüksek ya da kritik bulgu göstermiyor. Orta seviyedeki 22
-bulgunun tamamı `glob` / `minimatch` kaynaklı ve Expo CLI ile Jest'in derleme zamanı
-bağımlılıklarında; uygulama paketine girmiyorlar. Önerilen düzeltme Expo'yu SDK 52'ye düşürmek
-olduğu için uygulanmadı.
+**Dependency audit.** `npm audit` reports no high or critical findings. All 22 moderate
+findings come from `glob` / `minimatch` in build-time dependencies of the Expo CLI and Jest;
+they do not ship in the app bundle. The suggested fix is downgrading Expo to SDK 52, so it was
+not applied.
 
-**Bilinçli olarak yapılmayanlar.** Mock servis düz HTTP ile çalışıyor; gerçek bir serviste
-yalnızca HTTPS kullanılmalı ve sertifika sabitleme değerlendirilmeli. Kimlik doğrulama, istek
-imzalama ve kök/jailbreak tespiti case kapsamında değil.
+**Deliberately not done.** The mock service runs over plain HTTP; a real service must be
+HTTPS-only and certificate pinning should be considered. Authentication, request signing and
+root/jailbreak detection are outside the scope of the case.
 
-## 9. Harcanan süre
+## 9. Time spent
 
-Okuma, planlama, kurulum, geliştirme, test ve README dahil toplam: **2 saat 15 dakika**
-(6 saatlik sınırın altında). Süre, çalışma boyunca açık tutulan bir geri sayım sayacıyla
-ölçüldü. Yapay zekâ desteği kodun yazım süresini belirgin biçimde kısalttı.
+Reading, planning, setup, development, testing and the README, in total: **2 hours 15 minutes**
+(under the 6-hour limit). Time was measured with a countdown timer kept open throughout the
+work. AI assistance shortened the time spent writing code considerably.
 
-## 10. Yapay zekâ kullanımı
+## 10. Use of AI
 
-Geliştirmede **Claude Code** (Anthropic) kullandım.
+I used **Claude Code** (Anthropic) during development.
 
-**Nerede yararlandım**
+**Where I used it**
 
-- _Planlama:_ case'in kabul kriterlerine bölünmesi, faz planı ve mimari seçeneklerin
-  karşılaştırılması (TanStack Query / elle state, kimlik / tam kayıt saklama gibi).
-- _Kod:_ ekranların, bileşenlerin, veri katmanının ve testlerin yazımı yapay zekâ ile yapıldı.
-- _Dokümantasyon:_ bu README'nin taslağı.
+- _Planning:_ breaking the case into its acceptance criteria, the phase plan, and comparing
+  architecture options (TanStack Query vs. hand-written state, storing ids vs. full records).
+- _Code:_ the screens, components, data layer and tests were written with AI.
+- _Documentation:_ the draft of this README.
 
-**Benim yaptıklarım**
+**What I did**
 
-- Çalışma şeklini ve kapsamı belirledim: işin fazlara bölünmesi, her faz için ayrı branch ve
-  pull request, P0'ın eksiksiz olması, testlerin fazların içinde yazılması.
-- Her fazın pull request'ini birleştirmeden önce inceledim (code review) ve bir sonraki faza
-  benim onayımla geçildi.
-- Mimari ve tasarımda yön verdiğim düzenlemeler: bileşen tabanlı yapının ve dosya düzeninin
-  baştan şart koşulması; arayüzün sade ama özenli olması; ana işlev bittikten sonra ayrı bir
-  güvenlik fazı açılması (yanıt doğrulama, zaman aşımı ve hata sınırı bu fazın çıktısı); bilinen
-  eksiklerin kapatılması (Android doğrulaması, favorilerin tazelenmesi, depolama hatası mesajı).
-- Her fazın sonunda uygulamayı iOS Simulator'da ve kendi iPhone'umda (iPhone 17 Pro, Expo Go)
-  denedim; favorilerin uygulama kapatılıp açıldıktan sonra korunduğunu cihazda doğruladım.
+- I set the way of working and the scope: splitting the work into phases, a separate branch and
+  pull request per phase, completing all of P0, writing tests inside each phase.
+- I reviewed each phase's pull request before merging it (code review), and work moved to the
+  next phase only with my approval.
+- Changes in architecture and design that I directed: requiring a component-based structure and
+  file layout from the start; a plain but careful interface; opening a separate security phase
+  once the main functionality was complete (response validation, the timeout and the error
+  boundary came out of that phase); closing the known gaps (Android verification, refreshing
+  favorites, the storage failure message).
+- At the end of each phase I tried the app on the iOS Simulator and on my own iPhone (iPhone 17
+  Pro, Expo Go); I verified on the device that favorites survive closing and reopening the app.
 
-**Çıktıyı nasıl doğruladım**
+**How I verified the output**
 
-- Otomatik: her fazda `npm run check` (ESLint, TypeScript strict, 88 test). Testler gerçek
-  `case-kit/flights.json` verisiyle ve sözleşmeyi uygulayan sahte servisle çalışıyor.
-- Testlerin kendisi: sayfalama testi, ilk yazılan kodda aynı sayfanın iki kez istendiğini
-  yakaladı ve kod buna göre düzeltildi. Sırasız yanıt testi için kod kasıtlı bozulup testin
-  kırıldığı görüldü.
-- Elle: mock servisin `/debug/*` uçlarıyla hata, boş sonuç ve sırasız yanıt senaryoları; iOS ve
-  Android'de liste, filtre, detay ve favori akışları.
-- Sürüm farkları: Expo SDK 58 ile değişen API'ler (ör. sekme ve stack importları) model
-  bilgisinden değil, kurulu paketlerin tip tanımlarından doğrulandı.
+- Automated: `npm run check` in every phase (ESLint, strict TypeScript, 88 tests). The tests
+  run against the real `case-kit/flights.json` data and a fake service that implements the
+  contract.
+- The tests themselves: the pagination test caught that the first version of the code requested
+  the same page twice, and the code was fixed accordingly. For the out-of-order test, the code
+  was broken on purpose to see the test fail.
+- By hand: error, empty-result and out-of-order scenarios through the mock service's `/debug/*`
+  endpoints; list, filter, detail and favorite flows on iOS and Android.
+- Version differences: APIs that changed with Expo SDK 58 (e.g. tab and stack imports) were
+  checked against the type definitions of the installed packages, not against the model's
+  memory.
