@@ -87,8 +87,9 @@ görünmesi; uygulama tamamen kapatılıp açıldıktan sonra favorilerin durmas
 ile hata ekranı ve "Tekrar dene"; `/debug/mode?value=race` altında filtrenin hızlı değiştirilmesi
 (ekranda son seçim kaldı).
 
-**Fiziksel iPhone'da:** listenin mock servisten gelmesi ve **uygulama tamamen kapatılıp
-açıldıktan sonra favorilerin korunması**.
+**Fiziksel iPhone'da:** listenin mock servisten gelmesi, **uygulama tamamen kapatılıp
+açıldıktan sonra favorilerin korunması** ve VoiceOver ile tur (kart, favori butonu, sıralama
+seçenekleri, "Yalnızca direkt" anahtarı).
 
 **iOS simülatöründe:** liste, detay (ertesi gün varan FL024 dahil), boş favoriler, hata ve boş
 sonuç ekranları, bozuk kimlikli derin bağlantı.
@@ -254,8 +255,8 @@ kaldı.
   gönderilen istekler ve altbilgi durumu doğrulanır.
 - **Uçtan uca (E2E) test yok.** Cihaz üzerindeki akışlar elle doğrulandı; bir sonraki adım
   Maestro ile "favorile → kapat → aç" akışını otomatikleştirmek olurdu.
-- **VoiceOver / TalkBack ile elle tur yapılmadı**; erişilebilirlik rol ve adları testlerle
-  doğrulanıyor.
+- **TalkBack ile elle tur yapılmadı**; Android'de erişilebilirlik rol ve adları yalnızca
+  testlerle doğrulanıyor (iOS'ta VoiceOver ile denendi).
 - **Android'de yalnızca emülatörde** denendi, fiziksel Android cihazda değil.
 
 Kapatılanlar: Android doğrulaması, favori kopyasının tazelenmesi, depolama okunamadığında
