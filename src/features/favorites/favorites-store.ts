@@ -13,8 +13,15 @@ type FavoritesState = {
    * in-memory list is not the truth yet, so it is never written back.
    */
   hydrated: boolean;
-  /** Loads the saved favorites. Called once when the app starts. */
+  /** True when reading storage failed. The user can retry; nothing is written meanwhile. */
+  hydrationFailed: boolean;
+  /** Loads the saved favorites. Called once when the app starts, and again on retry. */
   hydrate: () => Promise<void>;
+  /**
+   * Replaces the saved copy of each given flight with its current data, keeping the
+   * order and the time it was saved. Flights that are not favorites are ignored.
+   */
+  refresh: (flights: Flight[]) => void;
   /** Adds the flight if it is not saved, removes it if it is. */
   toggle: (flight: Flight) => void;
 };
@@ -36,15 +43,40 @@ export function createFavoritesStore() {
     favorites: [],
     hydrated: false,
 
+    hydrationFailed: false,
+
     hydrate: () => {
-      hydration ??= loadFavorites()
-        .then((favorites) => set({ favorites, hydrated: true }))
-        .catch((error: unknown) => {
-          // Stay un-hydrated: writing now could overwrite favorites we failed to read.
-          hydration = undefined;
-          console.warn('Favoriler yüklenemedi', error);
-        });
+      if (!hydration) {
+        set({ hydrationFailed: false });
+        hydration = loadFavorites()
+          .then((favorites) => set({ favorites, hydrated: true }))
+          .catch((error: unknown) => {
+            // Stay un-hydrated: writing now could overwrite favorites we failed to read.
+            hydration = undefined;
+            set({ hydrationFailed: true });
+            console.warn('Favoriler yüklenemedi', error);
+          });
+      }
       return hydration;
+    },
+
+    refresh: (flights) => {
+      const { favorites, hydrated } = get();
+      if (!hydrated) return;
+
+      const current = new Map(flights.map((flight) => [flight.id, flight]));
+      let changed = false;
+      const next = favorites.map((favorite) => {
+        const fresh = current.get(favorite.flight.id);
+        if (!fresh || JSON.stringify(fresh) === JSON.stringify(favorite.flight)) return favorite;
+        changed = true;
+        return { ...favorite, flight: fresh };
+      });
+
+      if (changed) {
+        set({ favorites: next });
+        persist(next);
+      }
     },
 
     toggle: (flight) => {
@@ -73,6 +105,14 @@ export function useFavorites(): FavoriteFlight[] {
 
 export function useFavoritesHydrated(): boolean {
   return useStore(favoritesStore, (state) => state.hydrated);
+}
+
+export function useFavoritesHydrationFailed(): boolean {
+  return useStore(favoritesStore, (state) => state.hydrationFailed);
+}
+
+export function useHasFavorites(): boolean {
+  return useStore(favoritesStore, (state) => state.favorites.length > 0);
 }
 
 export function useIsFavorite(flightId: string): boolean {

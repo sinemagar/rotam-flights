@@ -32,6 +32,9 @@ function jsonResponse(status: number, body: unknown): Response {
 export function installFakeFlightsServer() {
   const listRequests: RecordedListRequest[] = [];
   const detailRequests: string[] = [];
+  const idsRequests: string[][] = [];
+  let idsFailuresLeft = 0;
+  let overrides: Record<string, Partial<FlightDto>> = {};
   let failuresLeft = 0;
   let detailFailuresLeft = 0;
   let forceEmpty = false;
@@ -51,6 +54,35 @@ export function installFakeFlightsServer() {
       return item
         ? jsonResponse(200, { item })
         : jsonResponse(404, { error: { code: 'FLIGHT_NOT_FOUND', message: 'not found' } });
+    }
+
+    const idsParam = url.searchParams.get('ids');
+    if (idsParam !== null) {
+      const ids = idsParam.split(',');
+      idsRequests.push(ids);
+      if (idsFailuresLeft > 0) {
+        idsFailuresLeft -= 1;
+        return jsonResponse(500, {
+          error: { code: 'FLIGHTS_UNAVAILABLE', message: 'Uçuşlar yüklenemedi.' },
+        });
+      }
+      // Unknown ids are skipped silently, as the contract says.
+      const items = ALL_FLIGHTS.filter((flight) => ids.includes(flight.id)).map((flight) => ({
+        ...flight,
+        ...overrides[flight.id],
+      }));
+      return jsonResponse(200, {
+        items,
+        meta: {
+          page: 1,
+          limit: 50,
+          total: items.length,
+          totalPages: 1,
+          hasMore: false,
+          sort: 'price',
+          onlyDirect: false,
+        },
+      });
     }
 
     const sort = (url.searchParams.get('sort') ?? 'price') as FlightSort;
@@ -96,6 +128,15 @@ export function installFakeFlightsServer() {
   return {
     /** Every `GET /flights` request received so far, in order. */
     listRequests,
+    /** Id lists requested through `GET /flights?ids=`, in order. */
+    idsRequests,
+    failNextIdsRequests(count = 1) {
+      idsFailuresLeft = count;
+    },
+    /** Makes the service return changed data for a flight, e.g. a new price. */
+    setFlightOverride(id: string, changes: Partial<FlightDto>) {
+      overrides = { ...overrides, [id]: changes };
+    },
     /** Ids requested through `GET /flights/:id`, in order. */
     detailRequests,
     failNextDetailRequests(count = 1) {
