@@ -4,6 +4,7 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { FlightCard } from '@/components/flight-card';
 import { LoadingView, StateView } from '@/components/state-view';
+import { FavoriteButton } from '@/features/favorites/favorite-button';
 import type { Flight } from '@/features/flights/flight';
 import {
   DEFAULT_FLIGHT_LIST_FILTERS,
@@ -66,7 +67,13 @@ export function FlightListScreen() {
           testID="flight-list"
           data={list.flights}
           keyExtractor={(flight) => flight.id}
-          renderItem={({ item }) => <FlightCard flight={item} onPress={openDetail} />}
+          renderItem={({ item }) => (
+            <FlightCard
+              flight={item}
+              onPress={openDetail}
+              accessory={<FavoriteButton flight={item} />}
+            />
+          )}
           contentContainerStyle={styles.listContent}
           onEndReached={list.loadMore}
           onEndReachedThreshold={0.5}
