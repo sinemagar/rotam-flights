@@ -1,7 +1,72 @@
-import { ScreenPlaceholder } from '@/components/screen-placeholder';
+import { useRouter } from 'expo-router';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+
+import { FlightCard } from '@/components/flight-card';
+import { LoadingView, StateView } from '@/components/state-view';
+import { FavoriteButton } from '@/features/favorites/favorite-button';
+import { useFavorites, useFavoritesHydrated } from '@/features/favorites/favorites-store';
+import type { Flight } from '@/features/flights/flight';
+import { colors, spacing, typography } from '@/theme';
 
 export function FavoritesScreen() {
+  const router = useRouter();
+  const favorites = useFavorites();
+  const hydrated = useFavoritesHydrated();
+
+  const openDetail = (flight: Flight) => {
+    router.push({ pathname: '/flight/[id]', params: { id: flight.id } });
+  };
+
+  if (!hydrated) {
+    return (
+      <View style={styles.screen}>
+        <LoadingView label="Favoriler yükleniyor" />
+      </View>
+    );
+  }
+
+  if (favorites.length === 0) {
+    return (
+      <View style={styles.screen}>
+        <StateView
+          icon="heart-outline"
+          title="Henüz favori uçuşun yok"
+          description="Uçuşlar sekmesinde kalp simgesine dokunarak beğendiğin uçuşları buraya kaydedebilirsin."
+        />
+      </View>
+    );
+  }
+
   return (
-    <ScreenPlaceholder title="Favoriler" description="Kaydedilen uçuşlar bu ekranda yer alacak." />
+    <View style={styles.screen}>
+      <FlatList
+        data={favorites}
+        keyExtractor={(favorite) => favorite.flight.id}
+        renderItem={({ item }) => (
+          <FlightCard
+            flight={item.flight}
+            onPress={openDetail}
+            accessory={<FavoriteButton flight={item.flight} />}
+          />
+        )}
+        contentContainerStyle={styles.listContent}
+        ListHeaderComponent={
+          <Text style={typography.caption} accessibilityRole="header">
+            {favorites.length} favori uçuş · en son eklenen üstte
+          </Text>
+        }
+      />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  listContent: {
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+});

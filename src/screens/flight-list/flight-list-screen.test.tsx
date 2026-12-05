@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
+import { favoritesStore } from '@/features/favorites/favorites-store';
 import { expectedFlights, installFakeFlightsServer } from '@/test-utils/fake-flights-server';
 import { renderWithProviders } from '@/test-utils/render-with-providers';
 
@@ -22,6 +23,7 @@ describe('FlightListScreen', () => {
   beforeEach(() => {
     mockPush.mockClear();
     server = installFakeFlightsServer();
+    favoritesStore.setState({ hydrated: true, favorites: [] });
   });
 
   it('shows a loading state first, then the first page and the total from the server', async () => {
